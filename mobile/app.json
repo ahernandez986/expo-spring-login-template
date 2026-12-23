@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Mi App",
+    "slug": "starter",
+    "scheme": "starter",
+    "version": "0.1.0",
+    "platforms": [
+      "ios"
+    ],
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-router",
+        {
+          "sitemap": false
+        }
+      ],
+      "expo-web-browser",
+      "expo-secure-store"
+    ]
+  }
+}
