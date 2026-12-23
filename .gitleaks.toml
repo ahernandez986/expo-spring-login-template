@@ -1,0 +1,18 @@
+title = "Mi App"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "starter-token"
+description = "Refresh token of the app"
+# 256 bits take 43 base64url characters or 64 hexadecimal ones.
+regex = '''\bapp_rt_[A-Za-z0-9_-]{43,}'''
+keywords = ["app_rt_"]
+
+[[rules]]
+id = "private-jwk"
+description = "Private part of a JSON Web Key, such as the one that signs access tokens"
+# The field d, also inside a string with escaped quotes. P-256 takes 43 base64url characters.
+regex = '''\\?["']d\\?["']\s*:\s*\\?["'][A-Za-z0-9_-]{43,}'''
+keywords = ["d"]

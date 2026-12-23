@@ -1,0 +1,110 @@
+spring:
+  application:
+    name: starter
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/starter}
+    username: ${DB_USERNAME:starter}
+    password: ${DB_PASSWORD:}
+    # Without idle connections or keepalive queries, a serverless database can suspend.
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
+      idle-timeout: 60000 # milliseconds
+      keepalive-time: 0
+      data-source-properties:
+        # PostgreSQL error details can contain row values, and errors reach the logs.
+        logServerErrorDetail: false
+  # In production Flyway connects with its own role, set with SPRING_FLYWAY_USER and
+  # SPRING_FLYWAY_PASSWORD, and afterMigrate.sql gives the application role (DB_USERNAME)
+  # only data access. Empty or equal to the Flyway role, nothing is granted.
+  flyway:
+    placeholders:
+      app_role: ${DB_USERNAME:}
+  mvc:
+    problemdetails:
+      enabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  modulith:
+    events:
+      # Flyway owns the schema (V2__event_publication.sql). Modulith would otherwise run its own
+      # CREATE TABLE at startup, which the limited application role cannot do.
+      jdbc:
+        schema-initialization:
+          enabled: false
+      # Pending events resume when the application starts, not through polling.
+      republish-outstanding-events-on-restart: true
+      completion-mode: delete
+    # Publishes hourly and daily events that nothing uses.
+    moments:
+      enabled: false
+auth:
+  # JWK Set where only the active key has its private part. The application does not start without it.
+  signing-keys: ${AUTH_SIGNING_KEYS:}
+  # Never in production: signs with a key that is lost on every restart.
+  temporary-key-allowed: ${AUTH_TEMPORARY_KEY_ALLOWED:false}
+  # What makes the tokens of this application its own (docs/adr/0013-valores-propios-de-cada-app.md).
+  # Changed here through a pull request, not with variables of the environment.
+  tokens:
+    issuer: starter
+    audience: starter-api
+    # Of refresh tokens, such as app_rt_. With another one no open session can be renewed, but none is revoked.
+    refresh-prefix: app
+  # Attempts (docs/adr/0007-limites-en-memoria.md). A period without a unit is in minutes.
+  limits:
+    routes:
+      login-start: { per-address: 10, global: 60, period: 10m }
+      login-exchange: { per-address: 10, global: 60, period: 10m }
+      reauthentication-start: { per-address: 10, global: 60, period: 10m }
+      refresh: { per-address: 30, global: 120, period: 10m }
+      demo: { per-address: 3, global: 20, period: 1h }
+    sessions:
+      refresh: { attempts: 10, period: 10m }
+      reauthentication: { attempts: 5, period: 10m }
+      requests: { attempts: 60, period: 1m }
+  # Login with Google. All four together, or none to turn it off.
+  google:
+    client-id: ${AUTH_GOOGLE_CLIENT_ID:}
+    client-secret: ${AUTH_GOOGLE_CLIENT_SECRET:}
+    # Where Google returns the browser. Never taken from the request, which can be forged.
+    callback-uri: ${AUTH_GOOGLE_CALLBACK_URI:}
+  # The only people who can sign in: @gmail.com addresses separated by commas. Empty, nobody can.
+  allowed-emails: ${AUTH_ALLOWED_EMAILS:}
+  # Shown in the privacy notice, whose text in the repository does not have it. Needed with the login on.
+  privacy-contact-email: ${PRIVACY_CONTACT_EMAIL:}
+  # Addresses of the app that can receive a login code, separated by commas and compared exactly.
+  app-redirect-uris: ${AUTH_APP_REDIRECT_URIS:}
+  # Render sets RENDER to true in every service. Only then can the address of the client be read from
+  # the header that its proxy writes; anywhere else a client could forge it.
+  behind-render: ${RENDER:false}
+server:
+  port: ${PORT:8080}
+  # Only the login with Google uses an HTTP session, until the browser returns.
+  servlet:
+    session:
+      timeout: 10m
+      tracking-modes: cookie
+      cookie:
+        name: __Host-login
+        path: /
+        secure: true
+        http-only: true
+        # Strict would lose it when Google sends the browser back.
+        same-site: lax
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    # Public, so anyone could use it to keep the serverless database awake until its free hours run out.
+    db:
+      enabled: false
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true

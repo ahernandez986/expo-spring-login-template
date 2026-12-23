@@ -1,0 +1,934 @@
+# Source of truth of the API. Change this file first, then the code.
+openapi: 3.0.3
+info:
+  title: Mi App API
+  version: 0.1.0
+  description: >-
+    Errors use Problem Details (RFC 9457). The exceptions are an unavailable health check and
+    requests that the web server rejects before they reach the application. Every operation needs an
+    access token unless it says otherwise. Optional fields without a value are absent, never null.
+security:
+  - accessToken: []
+paths:
+  /actuator/health:
+    get:
+      operationId: getHealth
+      summary: Check whether the API is available
+      description: It does not check the database, because each check would wake it up.
+      security: []
+      responses:
+        '200':
+          description: Available
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Unavailable
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        default:
+          $ref: '#/components/responses/Problem'
+  /.well-known/jwks.json:
+    get:
+      operationId: getJwks
+      summary: Get the public keys that verify access tokens
+      security: []
+      responses:
+        '200':
+          description: Active key and keys that only verify tokens already issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JwkSet'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/google/start:
+    get:
+      operationId: startGoogleLogin
+      summary: Start the Google login, opened in the browser
+      security: []
+      parameters:
+        - name: redirect_uri
+          in: query
+          required: true
+          description: Address of the app, compared exactly with a closed list.
+          schema:
+            type: string
+            format: uri
+            maxLength: 512
+        - name: state
+          in: query
+          required: true
+          description: Random value that the app checks when the browser returns.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]{43,128}$'
+        - name: code_challenge
+          in: query
+          required: true
+          description: SHA-256 of the PKCE verifier, in base64url.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]{43}$'
+        - name: code_challenge_method
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [S256]
+        - name: privacy_notice_version
+          in: query
+          required: true
+          description: >-
+            Version of the privacy notice that the app showed. The exchange of the login code, not
+            the callback, records it as accepted, and only if it is still the current one. Otherwise
+            the login continues, and the API answers 403 until the user accepts the current version.
+            A version already accepted keeps its date.
+          schema:
+            $ref: '#/components/schemas/PrivacyNoticeVersion'
+      responses:
+        '302':
+          description: >-
+            To Google, with a Secure, HttpOnly and SameSite=Lax cookie that keeps the login until the
+            callback. After too many attempts, back to the address of the app instead, without a cookie
+            and with its state, error (the LoginError too_many_attempts) and retry_after, the seconds to
+            wait.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri
+        '400':
+          description: Invalid parameters or an address outside the list. It never redirects.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/google/callback:
+    get:
+      operationId: finishGoogleLogin
+      summary: Receive the browser from Google and return it to the app
+      description: >-
+        Only Google calls it, for logins and reauthentications. Other parameters that Google adds are
+        ignored.
+      security: []
+      parameters:
+        - name: state
+          in: query
+          description: State that the backend sent to Google, not the one of the app.
+          schema:
+            type: string
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        '302':
+          description: >-
+            Back to the address of the app, with its state and either code, a single-use login code
+            valid for 60 seconds, or error, a LoginError. It never carries a token, an email or text
+            from Google.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri
+        '400':
+          description: Unknown or lost login, so the address of the app is not known. It never redirects.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/exchange:
+    post:
+      operationId: exchangeLoginCode
+      summary: Trade the login code and the PKCE verifier for the tokens of a new session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginExchange'
+      responses:
+        '200':
+          $ref: '#/components/responses/Tokens'
+        '400':
+          $ref: '#/components/responses/InvalidCode'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Trade a refresh token, which stops working, for new tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Tokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/demo:
+    post:
+      operationId: startDemo
+      summary: Create a temporary demo user and its session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemoRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Tokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Close the current session
+      responses:
+        '204':
+          description: Closed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/reauth:
+    post:
+      operationId: requestReauthentication
+      summary: Ask for a recent Google login, bound to this session and a new PKCE challenge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReauthenticationRequest'
+      responses:
+        '200':
+          description: Request created
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReauthenticationStart'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DemoForbidden'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/reauth/start:
+    get:
+      operationId: startReauthentication
+      summary: Start the reauthentication, opened in an ephemeral browser session
+      description: >-
+        The browser has no access token. The identifier only opens the Google login; it does not
+        grant anything.
+      security: []
+      parameters:
+        - name: request_id
+          in: query
+          required: true
+          description: Random, single-use and short-lived identifier of the request.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]{43}$'
+      responses:
+        '302':
+          $ref: '#/components/responses/GoogleRedirect'
+        '400':
+          description: Invalid, used or expired identifier. It never redirects.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/auth/reauth/exchange:
+    post:
+      operationId: exchangeReauthenticationCode
+      summary: Trade the login code and the PKCE verifier for the reauthentication permission
+      description: It must come from the same session that asked for the reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReauthenticationExchange'
+      responses:
+        '200':
+          description: Permission granted. It is shown only once.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReauthenticationPermission'
+        '400':
+          $ref: '#/components/responses/InvalidCode'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DemoForbidden'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/privacy-notice:
+    get:
+      operationId: getPrivacyNotice
+      summary: Get the current privacy notice
+      description: The same text for everyone. It does not check the database.
+      security: []
+      responses:
+        '200':
+          description: Current version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyNotice'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/me:
+    get:
+      operationId: getMe
+      summary: Get the profile of the user
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteMe
+      summary: Delete the account and its data
+      parameters:
+        - name: Reauthentication-Permission
+          in: header
+          description: >-
+            Single-use permission from the reauthentication. Without a valid one the API answers 403.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]{43}$'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: >-
+            Missing, expired or used permission, with its type, or a demo user, without a type.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ReauthenticationProblem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/me/privacy-acceptance:
+    post:
+      operationId: acceptPrivacyNotice
+      summary: Accept the version of the privacy notice that the user read
+      description: Refresh the session afterwards to get a token with the new version.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrivacyAcceptance'
+      responses:
+        '204':
+          description: Accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DemoForbidden'
+        '409':
+          description: That version is no longer the current one
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/sessions:
+    get:
+      operationId: listSessions
+      summary: List the active sessions of the user
+      responses:
+        '200':
+          description: Active sessions, the last used first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/sessions/{id}:
+    delete:
+      operationId: revokeSession
+      summary: Close one session of the user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Closed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          description: Unknown or closed session, or one of another user
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/sessions/revoke-others:
+    post:
+      operationId: revokeOtherSessions
+      summary: Close every session of the user except the current one
+      responses:
+        '204':
+          description: Closed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/security-events:
+    get:
+      operationId: listSecurityEvents
+      summary: List the recent security events of the user
+      responses:
+        '200':
+          description: The 100 most recent events of the last 90 days, the newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityEventList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token of 15 minutes, signed with ES256.
+  headers:
+    NoStore:
+      required: true
+      description: The response holds a secret, so nothing may store it.
+      schema:
+        type: string
+        pattern: no-store
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    GoogleRedirect:
+      description: >-
+        To Google. A Secure, HttpOnly and SameSite=Lax cookie keeps the login until the callback.
+      headers:
+        Location:
+          required: true
+          schema:
+            type: string
+            format: uri
+    Tokens:
+      description: Tokens of the session
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Tokens'
+    BadRequest:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InvalidCode:
+      description: Invalid request, or a code that is wrong, expired, used or does not match the verifier
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing, invalid, expired or revoked token
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DemoForbidden:
+      description: Not available for demo users
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PrivacyNoticeOutdated:
+      description: The user must accept the current privacy notice first
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/PrivacyNoticeProblem'
+    ContentTooLarge:
+      description: Body of more than 4 KB
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Too many attempts
+      headers:
+        Retry-After:
+          required: true
+          description: Seconds to wait before trying again.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: Not available now, such as a login that is turned off or a full demo
+      headers:
+        Retry-After:
+          required: true
+          description: Seconds to wait before trying again.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Health:
+      type: object
+      required: [status, groups]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN]
+        groups:
+          type: array
+          items:
+            type: string
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Absent when the status explains the problem.
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+    PrivacyNoticeProblem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          enum: [/problems/privacy-notice-outdated]
+        title:
+          type: string
+        status:
+          type: integer
+          enum: [403]
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+    ReauthenticationProblem:
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          enum: [/problems/reauthentication-required]
+          description: Absent for a demo user, who cannot reauthenticate.
+        title:
+          type: string
+        status:
+          type: integer
+          enum: [403]
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+    LoginError:
+      type: string
+      description: >-
+        Value of error when the browser returns to the app. In a reauthentication,
+        unauthorized_account means another Google account. Only the start of the login answers
+        too_many_attempts.
+      enum: [unauthorized_account, cancelled, failed, too_many_attempts]
+    DeviceName:
+      type: string
+      description: Model of the device, not the name that its owner gave it.
+      minLength: 1
+      maxLength: 60
+      pattern: '^[^\u0000-\u0020\u007F][^\u0000-\u001F\u007F]*$'
+      example: iPhone 15
+    LoginCode:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{43}$'
+    CodeVerifier:
+      type: string
+      description: PKCE verifier (RFC 7636).
+      pattern: '^[A-Za-z0-9._~-]{43,128}$'
+    RefreshToken:
+      type: string
+      pattern: '^app_rt_[A-Za-z0-9_-]{43}$'
+    PrivacyNoticeVersion:
+      type: string
+      pattern: '^[A-Za-z0-9._-]{1,20}$'
+    LoginExchange:
+      type: object
+      required: [code, codeVerifier, deviceName]
+      properties:
+        code:
+          $ref: '#/components/schemas/LoginCode'
+        codeVerifier:
+          $ref: '#/components/schemas/CodeVerifier'
+        deviceName:
+          $ref: '#/components/schemas/DeviceName'
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          $ref: '#/components/schemas/RefreshToken'
+    DemoRequest:
+      type: object
+      required: [deviceName]
+      properties:
+        deviceName:
+          $ref: '#/components/schemas/DeviceName'
+    Tokens:
+      type: object
+      required: [accessToken, expiresIn, refreshToken]
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          description: Seconds until the access token expires. Shorter when a demo is about to end.
+          minimum: 1
+          maximum: 900
+        refreshToken:
+          $ref: '#/components/schemas/RefreshToken'
+    ReauthenticationRequest:
+      type: object
+      required: [redirectUri, state, codeChallenge, codeChallengeMethod]
+      properties:
+        redirectUri:
+          type: string
+          format: uri
+          maxLength: 512
+          description: Address of the app, compared exactly with a closed list.
+        state:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43,128}$'
+        codeChallenge:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        codeChallengeMethod:
+          type: string
+          enum: [S256]
+    ReauthenticationStart:
+      type: object
+      required: [startPath]
+      properties:
+        startPath:
+          type: string
+          description: >-
+            Path to open in the browser, on the API address that the app already uses. It carries
+            only the identifier of the request.
+          pattern: '^/api/v1/auth/reauth/start\?request_id=[A-Za-z0-9_-]{43}$'
+    ReauthenticationExchange:
+      type: object
+      required: [code, codeVerifier]
+      properties:
+        code:
+          $ref: '#/components/schemas/LoginCode'
+        codeVerifier:
+          $ref: '#/components/schemas/CodeVerifier'
+    ReauthenticationPermission:
+      type: object
+      required: [permission, expiresIn]
+      properties:
+        permission:
+          type: string
+          description: Opaque value for the Reauthentication-Permission header. Never put it in a URL.
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        expiresIn:
+          type: integer
+          description: Seconds until the permission expires.
+          minimum: 1
+          maximum: 300
+    PrivacyNotice:
+      type: object
+      required: [version, content]
+      properties:
+        version:
+          $ref: '#/components/schemas/PrivacyNoticeVersion'
+        content:
+          type: string
+          description: Text in Spanish, in Markdown. It includes its title, version and date.
+    PrivacyAcceptance:
+      type: object
+      required: [version]
+      properties:
+        version:
+          $ref: '#/components/schemas/PrivacyNoticeVersion'
+    Me:
+      type: object
+      required: [demo]
+      properties:
+        name:
+          type: string
+          description: Absent only for the demo.
+        email:
+          type: string
+          description: Absent only for the demo.
+        demo:
+          type: boolean
+        demoEndsAt:
+          type: string
+          format: date-time
+          description: Always present for the demo, and only for it.
+        privacyNotice:
+          type: object
+          description: Last accepted version. Absent for the demo and for a user who has not accepted any.
+          required: [version, acceptedAt]
+          properties:
+            version:
+              $ref: '#/components/schemas/PrivacyNoticeVersion'
+            acceptedAt:
+              type: string
+              format: date-time
+    Session:
+      type: object
+      required: [id, deviceName, startedAt, lastUsedAt, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        deviceName:
+          $ref: '#/components/schemas/DeviceName'
+        startedAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: Last refresh, not the last request.
+        current:
+          type: boolean
+    SessionList:
+      type: object
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Session'
+    SecurityEvent:
+      type: object
+      required: [id, type, occurredAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          description: A deleted account also leaves an event, but nobody can list it.
+          enum:
+            - SIGNED_IN
+            - SIGNED_OUT
+            - SESSION_REVOKED
+            - REFRESH_REUSE_DETECTED
+            - EMAIL_REMOVED
+            - REAUTHENTICATED
+        deviceName:
+          $ref: '#/components/schemas/DeviceName'
+        occurredAt:
+          type: string
+          format: date-time
+    SecurityEventList:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SecurityEvent'
+    Jwk:
+      type: object
+      description: Public part of an ES256 key. The private field d is never allowed.
+      additionalProperties: false
+      required: [kty, crv, x, y, kid, use, alg]
+      properties:
+        kty:
+          type: string
+          enum: [EC]
+        crv:
+          type: string
+          enum: [P-256]
+        x:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        y:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        kid:
+          type: string
+          minLength: 1
+        use:
+          type: string
+          enum: [sig]
+        alg:
+          type: string
+          enum: [ES256]
+    JwkSet:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Jwk'
