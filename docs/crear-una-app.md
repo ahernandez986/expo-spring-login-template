@@ -8,12 +8,13 @@ Sigue los pasos en orden. Los detalles están en [CONTRIBUTING.md](../CONTRIBUTI
 
 - Git, Docker con Compose, Java 25, Node 24 y [gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1.
 - Un iPhone con Expo Go, en la misma red que la computadora. La versión del SDK de `mobile/package.json` debe ser la que Expo Go soporta en la App Store.
-- Una cuenta de Google para configurar el login. Solo pueden entrar correos `@gmail.com`.
+- [cloudflared](https://github.com/cloudflare/cloudflared/releases/latest), gratuito y sin cuenta, para probar el login en el iPhone.
+- Una cuenta de Google para configurar el login, y otra para probar el rechazo. Solo pueden entrar correos `@gmail.com`.
 
 ## 1. Crea el repositorio
 
 1. En GitHub, elige **Use this template > Create a new repository**. No copia el historial.
-2. Decide si será público. En uno privado CodeQL no corre, y el ruleset puede exigir un plan de pago.
+2. Decide si será público. En uno privado CodeQL no corre, y con el plan gratuito tampoco hay ruleset: nada impide fusionar con checks fallidos.
 3. Clónalo y activa la revisión de secretos antes de cada push:
 
    ```bash
@@ -75,7 +76,7 @@ Haz commit de lo que cambiaste en el paso 3 y abre el primer pull request.
 
 ## 5. Configura GitHub
 
-GitHub no copia nada de esto desde la plantilla:
+GitHub no copia nada de esto desde la plantilla. En un repositorio privado con el plan gratuito solo están disponibles las alertas de Dependabot y el tipo de *merge*:
 
 - [ ] [Ruleset de `main`](../CONTRIBUTING.md#protection-of-main) con sus checks. Aparecen en la lista después de correr una vez.
 - [ ] En **Settings > Advanced Security**: alertas de Dependabot, escaneo de secretos con bloqueo y reporte privado de vulnerabilidades.
@@ -84,21 +85,23 @@ GitHub no copia nada de esto desde la plantilla:
 
 ## 6. Prueba el login en el iPhone
 
-El teléfono necesita que el backend responda por HTTPS, así que en local hace falta un túnel. **El túnel deja tu backend abierto a internet: ciérralo al terminar.**
+Google solo regresa a una dirección HTTPS o a `localhost`, y en el iPhone `localhost` es el propio teléfono. Por eso en local hace falta un túnel: una dirección HTTPS temporal que lleva a tu computadora. **Deja tu backend abierto a internet: ciérralo al terminar.**
 
-1. Abre un túnel HTTPS hacia el puerto 8080, por ejemplo con [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/): `cloudflared tunnel --url http://localhost:8080`. Copia la dirección que muestra; cambia cada vez.
-2. En [Google Auth Platform](https://console.cloud.google.com/auth/overview), crea un proyecto solo para esta app y completa su configuración inicial: nombre, correo de contacto y público *External*. Después, en **Clients**, crea un cliente de tipo *Web application*. Su dirección de regreso autorizada es la del túnel más `/api/v1/auth/google/callback`.
-3. Completa `.env`:
+Todo se hace en la carpeta de tu app, con tres terminales: el túnel, el backend y Expo. Git ignora los dos archivos `.env`.
+
+1. Abre el túnel con `cloudflared tunnel --url http://localhost:8080` y copia la dirección que termina en `.trycloudflare.com`. No lo cierres hasta terminar, porque cada vez cambia. El plan gratuito de ngrok muestra una página intermedia que puede estorbar al login.
+2. En [Google Auth Platform](https://console.cloud.google.com/auth/overview), crea un proyecto solo para esta app y completa su configuración inicial: nombre, correo de contacto y público *External*. Después, en **Clients**, crea un cliente de tipo *Web application*. Su dirección de regreso autorizada (*Authorized redirect URI*) es la del túnel más `/api/v1/auth/google/callback`, sin `/` al final. Deja abierta la ventana con el secreto: Google lo muestra una sola vez.
+3. Completa `.env`, sin cambiar `DB_PASSWORD`:
 
    | Variable | Valor |
    |---|---|
-   | `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | Los del cliente. Google muestra el secreto una sola vez |
+   | `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | Los del cliente |
    | `AUTH_GOOGLE_CALLBACK_URI` | La misma dirección de regreso del paso 2 |
-   | `AUTH_APP_REDIRECT_URIS` | `exp://<IP de la computadora>:8081/--/auth` |
+   | `AUTH_APP_REDIRECT_URIS` | `exp://192.0.2.10:8081/--/auth`, con la IP de tu computadora en la red Wi-Fi. En Linux la da `ip route get 1.1.1.1`, después de `src`; en macOS, `ipconfig getifaddr en0`. Es la misma que muestra Expo al arrancar |
    | `AUTH_ALLOWED_EMAILS` | Tu correo de Google |
 
-4. En `mobile/.env`, pon la dirección del túnel en `EXPO_PUBLIC_API_URL`.
-5. Reinicia el backend con `docker compose up --detach` y abre la app con `cd mobile && npx expo start`.
+4. Crea `mobile/.env` con una sola línea: `EXPO_PUBLIC_API_URL=` y la dirección del túnel.
+5. Aplica los cambios con `docker compose up --detach`; repítelo cada vez que edites `.env`. Abre la app con `cd mobile && npx expo start` y escanea el código QR.
 6. Comprueba esto en el iPhone:
    - [ ] Entras con un correo de la lista, y uno que no está ve «Esta cuenta no tiene acceso».
    - [ ] La app sigue abierta después de cerrarla y volver.
@@ -109,8 +112,8 @@ Si algo falla:
 
 | Qué ves | Causa probable |
 |---|---|
-| Google dice `redirect_uri_mismatch` | La dirección de Google y `AUTH_GOOGLE_CALLBACK_URI` no son idénticas |
-| El navegador muestra un error 400 al empezar | `AUTH_APP_REDIRECT_URIS` no es la dirección actual de la app: cambió la red |
+| Google dice `redirect_uri_mismatch` | La dirección de Google y `AUTH_GOOGLE_CALLBACK_URI` no son idénticas, o esa variable falta en `.env` y se usa la de `localhost` |
+| El navegador muestra un error 400 al empezar | `AUTH_APP_REDIRECT_URIS` no es idéntica a la dirección de la app: cambió la red, o falta una parte |
 | El navegador muestra un error 503 al empezar | Faltan las variables de Google y el login está apagado |
 | «Sin conexión con el servidor» | El túnel se cerró o cambió de dirección: actualiza `mobile/.env`, `.env` y el cliente de Google |
 | El backend no arranca | Falta una variable o no es válida: el log dice cuál, sin repetir su valor |
