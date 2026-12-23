@@ -1,0 +1,45 @@
+name: starter
+
+services:
+  db:
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    environment:
+      POSTGRES_DB: starter
+      POSTGRES_USER: starter
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env and set DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U starter -d starter"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/starter
+      DB_USERNAME: starter
+      DB_PASSWORD: ${DB_PASSWORD}
+      # Only for local runs and the smoke test: the signing key changes on every start.
+      AUTH_TEMPORARY_KEY_ALLOWED: "true"
+      # Login with Google: off unless .env has the client. See CONTRIBUTING.md.
+      AUTH_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_CLIENT_ID:-}
+      AUTH_GOOGLE_CLIENT_SECRET: ${AUTH_GOOGLE_CLIENT_SECRET:-}
+      AUTH_GOOGLE_CALLBACK_URI: ${AUTH_GOOGLE_CLIENT_ID:+${AUTH_GOOGLE_CALLBACK_URI:-http://localhost:8080/api/v1/auth/google/callback}}
+      AUTH_APP_REDIRECT_URIS: ${AUTH_GOOGLE_CLIENT_ID:+${AUTH_APP_REDIRECT_URIS:-}}
+      AUTH_ALLOWED_EMAILS: ${AUTH_ALLOWED_EMAILS:-}
+      # Appears in the privacy notice. An invented address unless .env has another.
+      PRIVACY_CONTACT_EMAIL: ${PRIVACY_CONTACT_EMAIL:-contacto_inventado@example.com}
+      # Extra JVM options; the smoke test uses it to require the AOT cache.
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:-}
+    ports:
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

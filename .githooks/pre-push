@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Scans the history about to be pushed. Enable: git config core.hooksPath .githooks
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null; then
+  echo "gitleaks is required before pushing. See CONTRIBUTING.md." >&2
+  exit 1
+fi
+
+zero='^0+$'
+while read -r _ local_sha _ _; do
+  [[ "$local_sha" =~ $zero ]] && continue
+  gitleaks git --no-banner --redact --log-opts="$local_sha" .
+done

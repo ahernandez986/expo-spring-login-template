@@ -1,0 +1,3 @@
+# Added to src/main/resources/application.yml, which it does not replace.
+auth:
+  temporary-key-allowed: true
