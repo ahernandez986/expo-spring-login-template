@@ -14,7 +14,7 @@ Sigue los pasos en orden. Los detalles están en [CONTRIBUTING.md](../CONTRIBUTI
 ## 1. Crea el repositorio
 
 1. En GitHub, elige **Use this template > Create a new repository**. No copia el historial.
-2. Decide si será público. En uno privado CodeQL no corre, y con el plan gratuito tampoco hay ruleset: nada impide fusionar con checks fallidos.
+2. Decide si será público. En uno privado CodeQL no corre, y con el plan gratuito tampoco hay ruleset: nada impide fusionar con checks fallidos ni hacer push directo a `main`.
 3. Clónalo y activa la revisión de secretos antes de cada push:
 
    ```bash
@@ -115,7 +115,7 @@ Si algo falla:
 | Google dice `redirect_uri_mismatch` | La dirección de Google y `AUTH_GOOGLE_CALLBACK_URI` no son idénticas, o esa variable falta en `.env` y se usa la de `localhost` |
 | El navegador muestra un error 400 al empezar | `AUTH_APP_REDIRECT_URIS` no es idéntica a la dirección de la app: cambió la red, o falta una parte |
 | El navegador muestra un error 503 al empezar | Faltan las variables de Google y el login está apagado |
-| «Sin conexión con el servidor» | El túnel se cerró o cambió de dirección: actualiza `mobile/.env`, `.env` y el cliente de Google |
+| «Sin conexión con el servidor» | El túnel se cerró o cambió de dirección: actualiza `mobile/.env`, `.env` y el cliente de Google, ejecuta `docker compose up --detach` y reinicia Expo |
 | El backend no arranca | Falta una variable o no es válida: el log dice cuál, sin repetir su valor |
 
 ## 7. Publícala

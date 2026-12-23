@@ -82,7 +82,7 @@ GitHub does not copy these settings to a repository created from a template. Cre
 - requires these checks: `API client`, `Backend tests`, `Compose smoke test`, `Mobile app`, `Secret scan` and `Conventional commits`;
 - in a public repository, also requires `Analyze (actions)`, `Analyze (java-kotlin)` and `Analyze (javascript-typescript)`. In a private one they never run, so requiring them would block every pull request.
 
-With the free plan, a private repository has no rulesets, secret scanning or private vulnerability reporting. Nothing then blocks a merge with failed checks, so look at them before each one.
+With the free plan, a private repository has no rulesets, secret scanning or private vulnerability reporting. Nothing then blocks a merge with failed checks or a direct push to `main`, which Render deploys if CI passes.
 
 ## Deployment
 
@@ -117,11 +117,11 @@ The migration password is still in the environment of the running app, because F
 
 The login needs its four variables. Without any of them it is turned off: the application starts, the start of the login answers 503, and the exchange rejects every code without asking the database. With only some of them the application does not start and says what is missing.
 
-**The client.** In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a *Web application* client for each environment, so that a leaked local secret never works in production. The only scopes are `openid`, `email` and `profile`. The authorized redirect URI is the value of `AUTH_GOOGLE_CALLBACK_URI`, compared exactly. For a local run it is `http://localhost:8080/api/v1/auth/google/callback`; Google accepts plain HTTP only for localhost, and never an IP address of the local network. Google shows the secret only when it is created: store it directly in `.env` or in Render.
+**The client.** In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a *Web application* client for each environment, so that a leaked local secret never works in production. The only scopes are `openid`, `email` and `profile`. The authorized redirect URI is the value of `AUTH_GOOGLE_CALLBACK_URI`, compared exactly. For a local run in the browser of the computer it is `http://localhost:8080/api/v1/auth/google/callback`, and a phone needs [a tunnel](docs/crear-una-app.md#6-prueba-el-login-en-el-iphone); Google accepts plain HTTP only for localhost, and never an IP address of the local network. Google shows the secret only when it is created: store it directly in `.env` or in Render.
 
 The *Testing* status of the Google project does not decide who can sign in: with these scopes [Google does not require being a test user](https://support.google.com/cloud/answer/15549945). That is the job of the [list of authorized emails](#authorized-emails).
 
-**Addresses of the app.** `AUTH_APP_REDIRECT_URIS` lists them separated by commas, without query or fragment, and they are compared character by character. In Expo Go the address is `exp://<address of the computer>:8081/--/auth`, as `Linking.createURL('auth')` returns it. It contains the IP address of the computer, so it changes with the network: check it when the login answers 400, and restart the backend after changing it. Real addresses go only in `.env` or in Render, never in a commit; examples use `192.0.2.10`.
+**Addresses of the app.** `AUTH_APP_REDIRECT_URIS` lists them separated by commas, without query or fragment, and they are compared character by character. In Expo Go the address is `exp://<address of the computer>:8081/--/auth`, as `Linking.createURL('auth')` returns it. It contains the IP address of the computer, so it changes with the network: check it when the login answers 400, and run `docker compose up --detach` after changing it, because `restart` does not read `.env` again. Real addresses go only in `.env` or in Render, never in a commit; examples use `192.0.2.10`.
 
 The cookie of the login is `Secure`. Desktop browsers accept it over HTTP on localhost, but a phone needs HTTPS.
 
