@@ -151,8 +151,11 @@ class SessionTests {
 		}
 		Instant end = NOW.plus(Duration.ofDays(15));
 		clock.stopAt(end.minusMillis(1));
-		phone = Phone.of(refresh(phone));
+		HttpResponse<String> last = refresh(phone);
+		phone = Phone.of(last);
 		assertThat(phone.claims().getExpirationTime()).isEqualTo(end);
+		// The app renews by this value, so it must say the same as the token.
+		assertThat(JSONObjectUtils.parse(last.body())).containsEntry("expiresIn", 1L);
 
 		clock.stopAt(end);
 		assertRejected(refresh(phone));
