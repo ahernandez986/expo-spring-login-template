@@ -33,6 +33,22 @@ class DockerImagesTests {
 			.contains("AUTH_TEMPORARY_KEY_ALLOWED=true");
 	}
 
+	/** Compose replaces a missing variable with its default without a warning, so the example must list them all. */
+	@Test
+	void exampleOfTheEnvironmentHasEveryVariableOfTheLogin() throws IOException {
+		Path root = DOCKERFILE.resolveSibling("..");
+		String example = Files.readString(root.resolve(".env.example"));
+		List<String> variables = Pattern.compile("\\$\\{((?:AUTH|PRIVACY)_\\w+)")
+			.matcher(Files.readString(root.resolve("docker-compose.yml")))
+			.results()
+			.map(match -> match.group(1))
+			.distinct()
+			.toList();
+
+		assertThat(variables).contains("AUTH_GOOGLE_CLIENT_ID")
+			.allSatisfy(variable -> assertThat(example).containsPattern("(?m)^(# )?" + variable + "="));
+	}
+
 	/** The JVM refuses an AOT cache recorded with other heap or compiler options. */
 	@Test
 	void cacheIsRecordedWithTheOptionsTheImageRunsWith() throws IOException {
