@@ -7,7 +7,7 @@ Sigue los pasos en orden. Los detalles están en [CONTRIBUTING.md](../CONTRIBUTI
 ## 0. Qué necesitas
 
 - Git, Docker con Compose, Java 25, Node 24 y [gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1.
-- Un iPhone con Expo Go, en la misma red que la computadora. La versión del SDK de `mobile/package.json` debe ser la que Expo Go soporta en la App Store.
+- Un iPhone con Expo Go, en la misma red que la computadora, y una cuenta gratuita de Expo. La versión del SDK de `mobile/package.json` debe ser la que Expo Go soporta en la App Store.
 - [cloudflared](https://github.com/cloudflare/cloudflared/releases/latest), gratuito y sin cuenta, para probar el login en el iPhone.
 - Una cuenta de Google para configurar el login, y otra para probar el rechazo. Solo pueden entrar correos `@gmail.com`.
 
@@ -101,7 +101,7 @@ Todo se hace en la carpeta de tu app, con tres terminales: el túnel, el backend
    | `AUTH_ALLOWED_EMAILS` | Tu correo de Google |
 
 4. Crea `mobile/.env` con una sola línea: `EXPO_PUBLIC_API_URL=` y la dirección del túnel.
-5. Aplica los cambios con `docker compose up --detach`; repítelo cada vez que edites `.env`. Abre la app con `cd mobile && npx expo start` y escanea el código QR.
+5. Aplica los cambios con `docker compose up --detach`; repítelo cada vez que edites `.env`. Abre la app con `cd mobile && npx expo start` y escanea el código QR. La primera vez, entra antes con `npx expo login`, con la misma cuenta que uses en Expo Go.
 6. Comprueba esto en el iPhone:
    - [ ] Entras con un correo de la lista, y uno que no está ve «Esta cuenta no tiene acceso».
    - [ ] La app sigue abierta después de cerrarla y volver.
