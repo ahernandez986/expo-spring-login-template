@@ -18,7 +18,7 @@ import { useAnnouncement } from '../ui/useAnnouncement';
 import { describeFailure } from './failures';
 import { useDeleteAccount } from './useDeleteAccount';
 
-/** Add here what your app stores. */
+/** Add here what your app stores, and also in the privacy notice. */
 const DELETED: { icon: LucideIcon; text: string }[] = [
   { icon: Smartphone, text: 'Todas tus sesiones, en todos tus dispositivos' },
   { icon: Shield, text: 'Tu perfil y tu actividad de seguridad' },
