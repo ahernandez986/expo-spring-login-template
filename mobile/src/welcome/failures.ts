@@ -38,7 +38,7 @@ export function describeFailure(failure: Exclude<SignInFailure, { reason: 'cance
         icon: UserRoundX,
         title: 'Esta cuenta no tiene acceso',
         detail:
-          'Por ahora solo entran las cuentas que autorizó el responsable de la app. No guardamos tus datos.',
+          'Por ahora solo entran las cuentas que autorizó el responsable de la app. No guardamos tus datos. Si tienes otra cuenta autorizada, vuelve al inicio y entra con ella.',
         retry: false,
       };
     case 'expired':
