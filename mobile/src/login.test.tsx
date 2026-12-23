@@ -181,6 +181,18 @@ describe('sign in', () => {
       expect(to(EXCHANGE)).toHaveLength(0);
     });
 
+    it('explains too many attempts in the exchange', async () => {
+      fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [problem(429, { 'Retry-After': '90' })] });
+      googleReturns({ code: CODE });
+      await open();
+      await press('Continuar con Google');
+
+      expect(await screen.findByText('Demasiados intentos')).toBeTruthy();
+      expect(screen.getByText(/espera 2 minutos/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+      expect(keychain.items.size).toBe(0);
+    });
+
     it('explains an expired code and starts again with new values', async () => {
       fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [problem(400), signedInAnswer], [ME]: [profile()] });
       googleReturns({ code: CODE });
