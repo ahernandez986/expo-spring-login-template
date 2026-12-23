@@ -2,7 +2,7 @@
 
 This template signs people in and keeps their sessions, and every app made from it inherits its mistakes, so security reports are welcome.
 
-**In an app made from this template,** review this file: the time frames are a promise of whoever maintains it.
+**In an app made from this template,** review this file: the time frames are a promise of whoever maintains it. GitHub does not copy its settings either: turn on private vulnerability reporting and secret scanning with push protection in **Settings > Advanced Security**. A private repository has no public reports, so give another contact.
 
 ## Report a vulnerability
 
@@ -30,7 +30,7 @@ Only `main` receives fixes. An app already made from the template does not recei
 
 ## Third-party components
 
-Dependabot and CodeQL watch the dependencies, actions and code ([CONTRIBUTING.md](CONTRIBUTING.md#dependencies-and-security-scans)). Vulnerable components are updated within these time frames (ASVS 5.0 V15.1.1):
+Dependabot watches the dependencies and actions, and CodeQL watches the code, only in a public repository ([CONTRIBUTING.md](CONTRIBUTING.md#dependencies-and-security-scans)). Vulnerable components are updated within these time frames (ASVS 5.0 V15.1.1):
 
 | Severity | Time frame |
 |---|---|
@@ -42,7 +42,7 @@ Dependabot and CodeQL watch the dependencies, actions and code ([CONTRIBUTING.md
 
 - [Threat model](docs/threat-model.md), with a STRIDE analysis per area and the accepted risks.
 - [Architecture decisions](docs/adr/README.md).
-- Secrets: gitleaks before each push and in CI, plus GitHub secret scanning with push protection.
+- Secrets: gitleaks before each push and in CI, plus GitHub secret scanning with push protection, once it is turned on.
 - `main` only changes through pull requests with required checks. A new repository does not copy this rule ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## OWASP coverage
@@ -68,7 +68,7 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V10.4.9 | The user sees their open sessions in the app and closes one or all the others | `SessionTests`, `security.test.tsx` |
 | ASVS V14.2.1 | No token, email or name in an address. A token in the URL is ignored | `GoogleLoginTests`, `ContractTests` |
 | ASVS V16.3.1, V16.3.2 | Successful logins, sign-outs and reauthentications leave a security event. Rejected logins, exchanges, refreshes, reauthentications and requests (401, 403 and 429) are counted by kind, with at most one log line per minute and kind, and no personal data. Successful refreshes only update the last use of the session | `LimitTests`, `RejectionLogTests`, `SessionTests`, `GoogleLoginTests` |
-| ASVS V6.1.1, V2.4.1, API4 | Login, exchange, refresh, reauthentication and session routes limit their attempts, and public routes, reauthentication and the acceptance of the privacy notice reject large bodies. The [threat model](docs/threat-model.md) explains what the limits do not prevent | `LimitTests`, `AttemptLimitsTests`, `AuthSettingsTests`, `ClientAddressTests` |
+| ASVS V6.1.1, V2.4.1, API4 | Login, exchange, refresh, reauthentication and session routes limit their attempts, and public routes, reauthentication and the acceptance of the privacy notice reject large bodies. The [threat model](docs/threat-model.md) explains what the limits do not prevent | `LimitTests`, `PrivacyNoticeTests`, `AttemptLimitsTests`, `AuthSettingsTests`, `ClientAddressTests` |
 | ASVS V8.2.2, API1 | A user reads and changes only their own data. Every operation with a token has an attack between two users, and one without it fails the build | `IsolationTests`, `SessionTests`, `PurgeTests` |
 | ASVS V8.2.1, V8.2.2, API1, API5 | Without the current privacy notice the API refuses every operation except a closed list, and a user reads and changes only their own profile and acceptance | `PrivacyNoticeTests` |
 | ASVS V6.8.4, V10.3.4 | Deleting the account needs a permission from a recent login with the same Google account, bound to the session, single use and valid for 5 minutes. The [threat model](docs/threat-model.md) explains what it cannot prove | `AccountDeletionTests` |
@@ -82,7 +82,7 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 |---|---|
 | ASVS V8.2.2, API1 | Data of a new module also belongs to one user. `IsolationTests` fails until its routes and tables have their attack |
 | ASVS V14.2.4 | A new module deletes its data when an account is deleted ([ADR 0011](docs/adr/0011-borrado-de-cuenta-entre-modulos.md)) |
-| ASVS V15.1.2, V15.2.1 | Dependencies are inventoried and updated on time. Dependabot and CodeQL watch them, and actions and images are pinned, but Maven dependencies are not pinned by hash and there is no SBOM |
+| ASVS V15.1.2, V15.2.1 | Dependencies are inventoried and updated on time. Dependabot watches them, and actions and images are pinned, but Maven dependencies are not pinned by hash and there is no SBOM |
 
 **Met in part, by decision:** ASVS V7.5.2 asks for authentication before closing sessions. The app asks for the passcode of the iPhone, but only the phone checks it, so the API does not require it from someone with a stolen token. Asking Google instead would slow down whoever is throwing an intruder out. The [threat model](docs/threat-model.md) explains the remaining risk. ASVS V7.4.2 asks to end the sessions of a deleted or disabled account. Deleting it does, but the access token of someone removed from the list of emails still works for up to 15 minutes and 30 seconds, and the list of closed sessions is lost if the server restarts ([RA-02](docs/threat-model.md#ra-02-un-token-revocado-puede-servir-tras-un-reinicio)).
 
