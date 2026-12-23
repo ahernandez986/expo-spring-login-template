@@ -56,7 +56,6 @@ const text = (
 ) => ({ fontFamily, fontSize, lineHeight, fontWeight, letterSpacing }) satisfies TextStyle;
 
 export const typography = {
-  amount: text(40, 48, '700', -0.7),
   hero: text(34, 42, '700', -0.7),
   title: text(26, 34, '700', -0.3),
   subtitle: text(20, 28, '700', -0.2),

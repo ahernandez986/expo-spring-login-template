@@ -32,7 +32,7 @@ An event stays in `event_publication` until its listener finishes. Unfinished ev
 
 `./mvnw verify` fails if a `domain` or `application` package has less than 80% line or branch coverage. Each package counts on its own, and packages without classes do not count. The build also fails if the tests ran without coverage data. The report is in `backend/target/site/jacoco/index.html`.
 
-[SonarQube Cloud](https://sonarcloud.io/) is optional. To use it, add the secret `SONAR_TOKEN` and the variables `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY` to the repository. Its job is not required, so an outage does not block merges, but a failure shows in red. Pull requests from forks and Dependabot skip it, because they receive no secrets.
+[SonarQube Cloud](https://sonarcloud.io/) is optional. To use it, add the secret `SONAR_TOKEN` and the variables `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY` to the repository. Its job is not required, so an outage does not block merges. A failure shows in red, and Render, if it waits for the checks, does not deploy that commit: add the token and both variables together. Pull requests from forks and Dependabot skip it, because they receive no secrets.
 
 The gate only sees `domain` and `application`. The architecture rules keep classes in known layers, but logic placed in the public API of a module is not measured: keep it out in review.
 
@@ -73,6 +73,16 @@ Routes live in `src/app/` and only compose screens: tests and logic go in the ot
 `__mocks__/` replaces the native libraries in every test, and `src/testing/fakeServer.ts` replaces the network: a request that the test did not describe fails.
 
 `expo-router` brings `react-native-reanimated` and `react-native-gesture-handler` in versions other than the ones of Expo Go. The app does not load them, because the drawer and the JavaScript stack are not used. Before using either, install them with `npx expo install`.
+
+## Protection of `main`
+
+GitHub does not copy these settings to a repository created from a template. Create a ruleset for `main` that:
+
+- requires a pull request, with every conversation resolved, and blocks force pushes and deletion;
+- requires these checks: `API client`, `Backend tests`, `Compose smoke test`, `Mobile app`, `Secret scan` and `Conventional commits`;
+- in a public repository, also requires `Analyze (actions)`, `Analyze (java-kotlin)` and `Analyze (javascript-typescript)`. In a private one they never run, so requiring them would block every pull request.
+
+Private repositories may need a paid plan for rulesets.
 
 ## Deployment
 

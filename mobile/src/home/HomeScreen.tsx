@@ -6,7 +6,7 @@ import { colors, spacing, typography } from '../theme/tokens';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 
-/** Replace it with the first screen of your app. */
+/** Replace it with the first screen of your app, and update `HOME` in `testing/app.ts`. */
 export function HomeScreen() {
   return (
     <Screen edges={['top', 'left', 'right']}>

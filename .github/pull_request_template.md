@@ -12,5 +12,4 @@ Closes #
 - [ ] Tests pass
 - [ ] No secrets or personal data; examples are invented
 - [ ] Docs, ADRs and threat model updated if affected
-- [ ] `qa` review posted as a comment
-- [ ] `security` review posted, if this touches authentication or sensitive data
+- [ ] Security review done, if this touches authentication or personal data

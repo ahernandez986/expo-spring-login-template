@@ -10,8 +10,9 @@ interface Identity {
   name: string;
   /** An icon or an SVG of your own, drawn over `primary` in the welcome screen. */
   logo: ComponentType<{ color: string; size: number; strokeWidth: number }>;
+  /** One sentence under the name in the welcome screen. */
   summary: string;
-  /** May be empty. */
+  /** May be empty. Each title must be different. */
   features: { icon: LucideIcon; title: string; detail: string }[];
 }
 
@@ -21,7 +22,7 @@ export const identity: Identity = {
   logo: KeyRound,
   summary: 'Explica aquí qué hace tu app, en una frase.',
   features: [
-    { icon: UserCheck, title: 'Acceso con invitación', detail: 'Solo entran los correos autorizados.' },
+    { icon: UserCheck, title: 'Acceso solo autorizado', detail: 'Solo entran los correos de la lista.' },
     { icon: Smartphone, title: 'Tus sesiones a la vista', detail: 'Cierra las que no reconozcas.' },
     { icon: Shield, title: 'Sin contraseñas nuevas', detail: 'Entras con tu cuenta de Google.' },
   ],

@@ -28,7 +28,7 @@ Un solo backend desplegable, dividido en módulos con límites que se comprueban
 
 - Un despliegue, una base y una sola transacción por caso de uso: sin transacciones distribuidas ni consistencia eventual entre servicios.
 - Los límites se rompen con un commit si nadie mira, por eso las pruebas fallan ante cualquier violación.
-- Un fallo grave en un módulo detiene toda la app. Es aceptable para un usuario.
+- Un fallo grave en un módulo detiene toda la app. Es aceptable para una app pequeña.
 - Si un módulo se separa algún día, ya tiene API pública y eventos propios.
 
 ## Cuándo revisarla

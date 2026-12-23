@@ -11,10 +11,25 @@ permissions:
   contents: read
 
 jobs:
+  # Private repositories need a paid licence for CodeQL. Asked here, because the weekly event may not say it.
+  visibility:
+    name: Repository visibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      private: ${{ steps.ask.outputs.private }}
+    steps:
+      - id: ask
+        run: |
+          private="$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)"
+          echo "private=$private" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   analyze:
     name: Analyze (${{ matrix.language }})
-    # Private repositories need a paid licence for it.
-    if: ${{ !github.event.repository.private }}
+    needs: visibility
+    if: needs.visibility.outputs.private == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

@@ -49,7 +49,10 @@ jobs:
       HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
       - if: env.HAS_SONAR_TOKEN != 'true'
-        run: echo "SonarQube Cloud analysis skipped because this run has no SONAR_TOKEN."
+        run: echo "${PREFIX}SonarQube Cloud analysis skipped because this run has no SONAR_TOKEN."
+        env:
+          # Only a warning if the project uses SonarQube Cloud.
+          PREFIX: ${{ vars.SONAR_PROJECT_KEY != '' && '::warning::' || '' }}
       - if: env.HAS_SONAR_TOKEN == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
