@@ -56,6 +56,7 @@ test('leaves no name of the template, and works only once', () => {
     'mis-recetas',
     'mis-recetas',
   ]);
+  assert.doesNotMatch(read('SECURITY.md'), /template/i);
   assert.match(read('docker-compose.yml'), /^name: mis-recetas$/m);
   assert.match(read('docker-compose.yml'), /POSTGRES_DB: mis_recetas$/m);
   assert.match(read('backend/src/main/resources/application.yml'), /issuer: mis-recetas\n\s+audience: mis-recetas-api\n/);
@@ -72,6 +73,10 @@ test('rejects wrong names and writes nothing', () => {
     { package: 'mx.inventada.apiprobe' },
     { slug: 'Mis_Recetas' },
     { slug: 'pg-recetas' },
+    { slug: 'template1' },
+    { slug: 'yes' },
+    { prefix: 'no' },
+    { package: 'mx.inventada.spring' },
     { prefix: 'r' },
     { prefix: 'rec_rt_' },
     { owner: '@persona inventada' },
@@ -83,6 +88,15 @@ test('rejects wrong names and writes nothing', () => {
   }
   assert.equal(rename(path, {}).status, 1);
   assert.equal(git(path, 'status', '--porcelain'), '');
+});
+
+test('accepts a team as the owner, and rejects a name that the app already uses', () => {
+  const path = copy();
+  assert.match(rename(path, { ...NAMES, name: 'Ajustes' }).stderr, /choose another --name/);
+  assert.equal(git(path, 'status', '--porcelain'), '');
+
+  assert.equal(rename(path, { ...NAMES, owner: 'inventada/equipo-movil' }).status, 0);
+  assert.equal(readFileSync(join(path, '.github/CODEOWNERS'), 'utf8'), '* @inventada/equipo-movil\n');
 });
 
 test('does not mix with other changes', () => {
