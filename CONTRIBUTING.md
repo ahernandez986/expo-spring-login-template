@@ -44,7 +44,7 @@ Dependabot proposes updates every Monday, a week after each release, and securit
 
 Docker images are pinned by digest, and Dependabot updates the digests within the same major version. Tests read the PostgreSQL image from `docker-compose.yml`, so local runs, CI and tests use the same one.
 
-CodeQL analyses Java, TypeScript and the workflows on every pull request and every Monday. It does not run in private repositories, where it needs a paid licence. Fix or dismiss with a reason every high or critical alert before merging.
+CodeQL analyses Java, TypeScript and the workflows on every pull request and every Monday. It does not run in private repositories, where it needs a paid licence. Fix or dismiss with a reason every high or critical alert before merging. A new repository gets one about disabled CSRF protection in `SecurityConfiguration`. It is a false positive while no cookie authenticates a request: tokens travel in the `Authorization` header, and `ContractTests` checks that one in a cookie gets 401. Enable the protection if a cookie is ever used to sign in.
 
 ## API contract
 
