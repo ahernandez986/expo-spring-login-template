@@ -20,7 +20,7 @@ No se usa un Secret File de Render, porque también se copia al contexto de comp
 
 - Solo se acepta ES256. Se rechazan `none`, HS256 firmado con la llave pública, RS256 y cualquier otro algoritmo.
 - Un `kid` desconocido o ausente se rechaza.
-- `iss`, `aud`, `exp` y `nbf` son obligatorios y se comprueban, con **30 segundos** de tolerancia de reloj. Los tokens demo no tienen tolerancia ([ADR 0004](0004-emision-propia-de-tokens.md)).
+- `iss`, `aud`, `exp` y `nbf` son obligatorios y se comprueban, con **30 segundos** de tolerancia de reloj.
 - Los validadores se declaran de forma explícita, porque los de Spring Security usan 60 segundos, aceptan un token sin `exp` o sin `nbf` y no comprueban `aud` si no se configura. Hay una prueba por cada dato ausente.
 
 **Rotación normal**, una vez al año:
