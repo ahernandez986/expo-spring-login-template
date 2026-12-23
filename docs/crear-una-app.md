@@ -37,7 +37,12 @@ node scripts/rename-app.mjs --name "Mis Recetas" --package mx.example.recetas --
 | `--prefix` | Inicio de los tokens de renovación, para que gitleaks los reconozca | **No, con la app en uso** |
 | `--owner` | Quién revisa los cambios, en `CODEOWNERS` | Sí |
 
-El script comprueba todo antes de escribir. Al final se borra a sí mismo, junto con su prueba y su workflow, y también `backend/target`. Si algo salió mal, `git reset --hard && git clean -d --force` lo deshace: funciona porque el script no arranca con cambios sin guardar.
+El script comprueba todo antes de escribir. Al final se borra a sí mismo, junto con su prueba y su workflow, y también `backend/target`. Si algo salió mal, `git reset --hard && git clean -d --force` lo deshace. **Ese comando borra todo lo que no esté en un commit,** así que revisa y guarda el resultado antes de seguir:
+
+```bash
+git add --all && git diff --cached
+git commit -m "feat: give the app its own names"
+```
 
 ## 3. Revisa lo que el script no decide
 
@@ -46,7 +51,7 @@ El script comprueba todo antes de escribir. Al final se borra a sí mismo, junto
 - [ ] **`README.md`:** qué hace la app.
 - [ ] **Aviso de privacidad** (`docs/aviso-de-privacidad.md`): dice qué datos guarda la app, que usa Render y Neon, que sus servidores están en Estados Unidos y que los respaldos duran hasta 30 días. Corrígelo si no es tu caso, y pon la fecha en que empieza. Mientras nadie lo haya aceptado puedes cambiar la versión 1: copia el archivo a `backend/src/main/resources/privacy-notice.md` y pon su SHA-256 en `PrivacyNoticeTextTests`. Después, cada cambio es [una versión nueva](../CONTRIBUTING.md#privacy-notice).
 - [ ] **[Modelo de amenazas](threat-model.md):** lee los riesgos aceptados y decide si también los aceptas. Si no usarás Render, empieza por RA-03.
-- [ ] **`SECURITY.md`:** los plazos de respuesta son una promesa tuya.
+- [ ] **`SECURITY.md`:** los plazos de respuesta son una promesa tuya. Si el repositorio es privado, da otro contacto. Revisa también qué queda dentro del alcance.
 - [ ] **`LICENSE`:** la plantilla usa MIT. Si el código no es tuyo, conserva ese aviso aunque tu app tenga otra licencia.
 - [ ] **`CLAUDE.md`:** agrega qué hace la app y cómo trabajas.
 
@@ -55,7 +60,7 @@ El script comprueba todo antes de escribir. Al final se borra a sí mismo, junto
 ```bash
 cp .env.example .env            # y escribe un valor en DB_PASSWORD
 docker compose up --build --detach
-curl http://localhost:8080/actuator/health
+curl --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8080/actuator/health
 ```
 
 Las pruebas, cada bloque desde la raíz:
@@ -66,7 +71,7 @@ Las pruebas, cada bloque desde la raíz:
 scripts/check-api-client.sh
 ```
 
-Haz el commit, por ejemplo `feat: give the app its own names`, y abre el primer pull request.
+Haz commit de lo que cambiaste en el paso 3 y abre el primer pull request.
 
 ## 5. Configura GitHub
 
@@ -82,7 +87,7 @@ GitHub no copia nada de esto desde la plantilla:
 El teléfono necesita que el backend responda por HTTPS, así que en local hace falta un túnel. **El túnel deja tu backend abierto a internet: ciérralo al terminar.**
 
 1. Abre un túnel HTTPS hacia el puerto 8080, por ejemplo con [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/): `cloudflared tunnel --url http://localhost:8080`. Copia la dirección que muestra; cambia cada vez.
-2. En [Google Auth Platform](https://console.cloud.google.com/auth/clients), en un proyecto solo de esta app, crea un cliente de tipo *Web application*. Su dirección de regreso autorizada es la del túnel más `/api/v1/auth/google/callback`.
+2. En [Google Auth Platform](https://console.cloud.google.com/auth/overview), crea un proyecto solo para esta app y completa su configuración inicial: nombre, correo de contacto y público *External*. Después, en **Clients**, crea un cliente de tipo *Web application*. Su dirección de regreso autorizada es la del túnel más `/api/v1/auth/google/callback`.
 3. Completa `.env`:
 
    | Variable | Valor |
@@ -115,10 +120,11 @@ Si algo falla:
 Con Render y Neon, sigue [Deployment](../CONTRIBUTING.md#deployment). En resumen:
 
 1. Crea una base nueva en Neon, con un rol para migrar y otro, creado con SQL, para la app.
-2. Crea la [llave de firma](../CONTRIBUTING.md#signing-keys) en tu propia terminal, nunca dentro de una sesión de un agente.
-3. Crea **otro** cliente de Google, solo para producción.
-4. Crea el servicio en Render con `backend/Dockerfile`, carga las variables y haz que espere a los checks de GitHub.
-5. Abre la dirección del servicio más `/actuator/health`, y repite en el iPhone la lista del paso 6.
+2. Crea el servicio en Render con `backend/Dockerfile` y haz que espere a los checks de GitHub. Su primer despliegue fallará, porque aún no tiene variables. Va antes que los secretos para que cada uno pase directo a Render, sin guardarse en una nota o un archivo.
+3. Crea la [llave de firma](../CONTRIBUTING.md#signing-keys) en tu propia terminal, nunca dentro de una sesión de un agente, y pégala en Render.
+4. Crea **otro** cliente de Google, solo para producción, con la dirección del servicio en su regreso. Pega su secreto en Render.
+5. Carga las demás variables, despliega y abre la dirección del servicio más `/actuator/health`.
+6. En `mobile/.env`, cambia `EXPO_PUBLIC_API_URL` por la dirección del servicio, reinicia Expo y repite en el iPhone la lista del paso 6.
 
 No escribas la dirección del servicio en el repositorio.
 
