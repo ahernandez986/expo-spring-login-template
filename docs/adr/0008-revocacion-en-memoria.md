@@ -31,7 +31,7 @@ La base es la fuente de verdad de las sesiones y los tokens de renovación. Adem
 ## Consecuencias
 
 - Revisar la lista no cuesta red ni base.
-- Tras un reinicio la lista está vacía, y durante un despliegue la versión nueva no conoce lo que revocó la anterior. Un token revocado puede servir hasta 15 minutos y 30 segundos. Se acepta como [RA-02](https://github.com/ahernandez986/control-de-gastos/blob/507fe15/docs/threat-model.md#ra-02-un-token-revocado-puede-servir-tras-un-reinicio).
+- Tras un reinicio la lista está vacía, y durante un despliegue la versión nueva no conoce lo que revocó la anterior. Un token revocado puede servir hasta 15 minutos y 30 segundos. Se acepta como [RA-02](../threat-model.md#ra-02-un-token-revocado-puede-servir-tras-un-reinicio).
 - **Quitar un correo de la lista autorizada no corta el acceso al instante.** La lista es una variable de entorno: cambiarla reinicia el servicio, y el cambio se nota en la siguiente renovación. El último token puede servir esos mismos 15 minutos y 30 segundos.
 - Solo funciona con una instancia.
 

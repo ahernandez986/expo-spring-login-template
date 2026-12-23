@@ -32,7 +32,7 @@ Borrar la cuenta elimina los datos del usuario de forma definitiva. En la planti
 
 ## Consecuencias
 
-- Los datos de otros módulos pueden tardar un momento en borrarse, o hasta el siguiente arranque si un módulo falla. Mientras tanto, solo podría leerlos un token de esa cuenta que siga vigente tras un reinicio ([RA-02](https://github.com/ahernandez986/control-de-gastos/blob/507fe15/docs/threat-model.md#ra-02-un-token-revocado-puede-servir-tras-un-reinicio)).
+- Los datos de otros módulos pueden tardar un momento en borrarse, o hasta el siguiente arranque si un módulo falla. Mientras tanto, solo podría leerlos un token de esa cuenta que siga vigente tras un reinicio ([RA-02](../threat-model.md#ra-02-un-token-revocado-puede-servir-tras-un-reinicio)).
 - Mientras una entrega siga pendiente, el outbox conserva el UUID de la cuenta borrada. Se elimina al terminar.
 - Una escritura en curso, o ese mismo token tras un reinicio, podría guardar una fila después del borrado y dejarla huérfana. Comprobar que el usuario existe no basta si el borrado ocurre al mismo tiempo. La app que cree la primera de esas tablas debe resolverlo, con un bloqueo o con una limpieza de filas huérfanas, y probarlo.
 - Los respaldos de Neon conservan los datos hasta que vencen. El aviso de privacidad lo explica.

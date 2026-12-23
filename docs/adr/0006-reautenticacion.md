@@ -26,7 +26,7 @@ Se probó en un iPhone con Expo Go:
 5. El backend regresa a la dirección exacta de la app con un código de un solo uso, de 60 segundos. Ese código **no es el permiso** y el login por sí solo no activa nada.
 6. La app canjea el código con el token de acceso de la misma sesión y el verificador PKCE de esa solicitud. Solo entonces existe el permiso: de **un solo uso**, vigente 5 minutos, y solo para ese usuario y esa sesión.
 
-El paso 6 evita un ataque: quien robe un token de acceso podría empezar la solicitud y mandarle el enlace a la víctima. Si ella lo completa, el código llega a la app de su teléfono, que no puede canjearlo porque no tiene el verificador. El atacante tiene la sesión y el verificador, pero no el código. **La defensa es que el código solo regresa a la app legítima**, y con `exp://` eso no está garantizado: ver [RA-01](https://github.com/ahernandez986/control-de-gastos/blob/507fe15/docs/threat-model.md#ra-01-regreso-del-login-por-exp-en-producción).
+El paso 6 evita un ataque: quien robe un token de acceso podría empezar la solicitud y mandarle el enlace a la víctima. Si ella lo completa, el código llega a la app de su teléfono, que no puede canjearlo porque no tiene el verificador. El atacante tiene la sesión y el verificador, pero no el código. **La defensa es que el código solo regresa a la app legítima**, y con `exp://` eso no está garantizado: ver [RA-01](../threat-model.md#ra-01-regreso-del-login-por-exp-en-producción).
 
 La solicitud vale 10 minutos, desde que se pide hasta que Google regresa, igual que un login, y se abre una sola vez. La solicitud y el permiso se guardan en la base, sin el correo ni el ID token. El `iat` y el permiso tienen cada uno su plazo, así que entre el login y la acción pueden pasar unos 10 minutos como máximo.
 
@@ -47,8 +47,7 @@ Otro `sub`, un `nonce` distinto, un permiso vencido o un login cancelado no camb
 ## Consecuencias
 
 - El usuario escribe sus credenciales de Google, o deja que el Llavero las llene, en acciones que casi nunca hace.
-- **El backend no puede probar que la contraseña se escribió de nuevo.** La sesión efímera la abre la app, y un cliente modificado podría omitirla. Se acepta como [RA-04](https://github.com/ahernandez986/control-de-gastos/blob/507fe15/docs/threat-model.md#ra-04-el-backend-no-puede-probar-que-la-contraseña-se-escribió-de-nuevo). Aun así, quien solo robe un token no puede completar el login de Google con el mismo `sub`. Para aprovechar el que complete la víctima le falta el código, salvo en el caso que describe RA-01.
-- El demo no reautentica: no tiene cuenta de Google ni ofrece borrar la cuenta.
+- **El backend no puede probar que la contraseña se escribió de nuevo.** La sesión efímera la abre la app, y un cliente modificado podría omitirla. Se acepta como [RA-04](../threat-model.md#ra-04-el-backend-no-puede-probar-que-la-contraseña-se-escribió-de-nuevo). Aun así, quien solo robe un token no puede completar el login de Google con el mismo `sub`. Para aprovechar el que complete la víctima le falta el código, salvo en el caso que describe RA-01.
 - La reautenticación depende de un comportamiento de iOS que las pruebas automáticas no ven. Se repite a mano en cada app nueva y al cambiar de versión de Expo SDK.
 
 ## Cuándo revisarla

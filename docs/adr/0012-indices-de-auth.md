@@ -5,7 +5,7 @@
 
 ## Contexto
 
-La migración `V3__auth.sql` crea las tablas del login. Cada índice relevante se justifica con su `EXPLAIN ANALYZE`, y el [ADR 0009](0009-purga-sin-sondeo.md) pide índices por fecha para que la purga no recorra tablas completas. PostgreSQL [no indexa por su cuenta](https://www.postgresql.org/docs/18/ddl-constraints.html) las columnas de una llave foránea, así que un borrado en cascada puede recorrer la tabla hija una vez por cada fila borrada.
+La migración `V1__initial_schema.sql` crea las tablas del login. Cada índice relevante se justifica con su `EXPLAIN ANALYZE`, y el [ADR 0009](0009-purga-sin-sondeo.md) pide índices por fecha para que la purga no recorra tablas completas. PostgreSQL [no indexa por su cuenta](https://www.postgresql.org/docs/18/ddl-constraints.html) las columnas de una llave foránea, así que un borrado en cascada puede recorrer la tabla hija una vez por cada fila borrada.
 
 ## Decisión
 
@@ -20,7 +20,6 @@ Medido en PostgreSQL 18.7 local, con datos inventados: 20,000 usuarios, 40,000 s
 | `sessions (user_id)` | Sesiones activas de un usuario | 7.9 ms | 0.1 ms |
 | `sessions (revoked_at)`, parcial | Buscar 100 sesiones cerradas | 7.5 ms | 0.1 ms |
 | `sessions (expires_at)` | Buscar 100 sesiones vencidas | 6.1 ms | 0.2 ms |
-| `users (expires_at)`, parcial | Buscar demos vencidos | 3.3 ms | 0.1 ms |
 | `login_codes (expires_at)` | Buscar códigos vencidos, con 100 filas | 0.06 ms | 0.06 ms, no lo usa |
 
 El caso más claro, borrar 100 sesiones:
