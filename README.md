@@ -8,7 +8,7 @@ It is a starting point, not a library: each app gets its own copy, and changes i
 
 **To start an app,** choose **Use this template** and follow the [guide](docs/crear-una-app.md), in Spanish.
 
-**In testing:** nobody has started a real app from it yet.
+**Tested** with a trial app that followed only the guide, with a real login from an iPhone against a local backend. Publishing a new app on Render and Neon has not been tried yet.
 
 It comes from the login of [Control de Gastos](https://github.com/ahernandez986/control-de-gastos/tree/507fe15), commit `507fe15`, just after version 0.17.0, without its history, its demo or its business modules.
 
