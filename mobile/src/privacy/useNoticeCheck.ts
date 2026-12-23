@@ -5,7 +5,7 @@ import { usePrivacyNotice } from './PrivacyNoticeProvider';
 
 /**
  * Compares the accepted version with the current one each time that the profile is read, so the
- * person sees the new notice before a request is rejected. The demo does not accept any.
+ * person sees the new notice before a request is rejected.
  */
 export function useNoticeCheck(): void {
   const session = useSession();
@@ -14,7 +14,7 @@ export function useNoticeCheck(): void {
   const profile = state.status === 'signedIn' ? state.profile : null;
 
   useEffect(() => {
-    if (!session || !profile || profile.demo) {
+    if (!session || !profile) {
       return;
     }
     let current = true;

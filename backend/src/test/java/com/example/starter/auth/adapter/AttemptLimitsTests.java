@@ -32,25 +32,15 @@ class AttemptLimitsTests {
 	/** The numbers of application.yml. */
 	@ParameterizedTest
 	@CsvSource({ "LOGIN_START, 10, 60", "LOGIN_EXCHANGE, 10, 60", "REAUTHENTICATION_START, 10, 60",
-			"REFRESH, 30, 120", "DEMO, 3, 20" })
+			"REFRESH, 30, 120" })
 	void everyPublicRouteHasItsLimits(PublicRoute route, int perAddress, int global) {
 		assertThat(accepted(() -> count(route, 1), 200)).isEqualTo(perAddress);
 		int[] address = { 1 };
 		assertThat(accepted(() -> count(route, ++address[0]), 250)).isEqualTo(global - perAddress);
 
-		time.advance(route == PublicRoute.DEMO ? Duration.ofHours(1) : Duration.ofMinutes(10));
+		time.advance(Duration.ofMinutes(10));
 
 		assertThat(accepted(() -> count(route, 1), 200)).isEqualTo(perAddress);
-	}
-
-	@Test
-	void anAddressGetsItsDemosBackTogetherAfterAnHour() {
-		assertThat(accepted(() -> count(PublicRoute.DEMO, 1), 5)).isEqualTo(3);
-
-		time.advance(Duration.ofHours(1).minusNanos(1));
-		assertThat(accepted(() -> count(PublicRoute.DEMO, 1), 5)).isZero();
-		time.advance(Duration.ofNanos(1));
-		assertThat(accepted(() -> count(PublicRoute.DEMO, 1), 5)).isEqualTo(3);
 	}
 
 	@Test

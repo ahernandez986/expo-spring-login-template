@@ -27,12 +27,6 @@ export function fullDate(iso: string): string {
   return `${dayAndMonth} ${year}`;
 }
 
-/** "24 dic a las 7:30". */
-export function dateAndTime(iso: string): string {
-  const { dayAndMonth, time } = local(Date.parse(iso));
-  return `${dayAndMonth} a las ${time}`;
-}
-
 /** "Hoy 7:30", "Ayer 7:30", "12 dic" or "12 dic 2026". */
 export function recentDate(iso: string, now = Date.now()): string {
   const date = local(Date.parse(iso));

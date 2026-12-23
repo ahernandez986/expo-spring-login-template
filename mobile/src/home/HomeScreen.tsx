@@ -1,7 +1,6 @@
 import Inbox from 'lucide-react-native/icons/inbox';
 import { StyleSheet, Text } from 'react-native';
 
-import { DemoBanner } from '../session/DemoBanner';
 import { colors, spacing, typography } from '../theme/tokens';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
@@ -10,7 +9,6 @@ import { StatusView } from '../ui/StatusView';
 export function HomeScreen() {
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <DemoBanner />
       <Text accessibilityRole="header" style={styles.title}>
         Inicio
       </Text>

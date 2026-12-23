@@ -43,7 +43,7 @@ public class RefreshSession {
 	 * <p>
 	 * Of two simultaneous refreshes the second one waits, finds its token rotated and revokes the
 	 * session, because nobody can tell which of the two is the thief (docs/adr/0004).
-	 * @param googleLogin whether the login with Google is on. With it off, only a demo stays inside.
+	 * @param googleLogin whether the login with Google is on. With it off, nobody refreshes.
 	 * @throws TooManyAttemptsException if the session refreshed too often. The token still works.
 	 */
 	@Transactional
@@ -63,25 +63,21 @@ public class RefreshSession {
 		if (!now.isBefore(stored.expiresAt())) {
 			return Optional.empty();
 		}
-		if (!stored.demo()) {
-			if (!googleLogin) {
-				// The session stays, because the login can be turned on again.
-				return Optional.empty();
-			}
-			if (!authorizedEmails.include(stored.email())) {
-				revoker.revoke(stored.userId(), stored.sessionId(), RevocationReason.EMAIL_REMOVED);
-				return Optional.empty();
-			}
+		if (!googleLogin) {
+			// The session stays, because the login can be turned on again.
+			return Optional.empty();
+		}
+		if (!authorizedEmails.include(stored.email())) {
+			revoker.revoke(stored.userId(), stored.sessionId(), RevocationReason.EMAIL_REMOVED);
+			return Optional.empty();
 		}
 		// Last, so that a session over the limit is still revoked. Nothing has changed yet.
 		limit.count(stored.sessionId());
 		String refreshToken = tokens.newRefreshToken();
 		// The new token ends with the session, which refreshing never extends.
 		sessions.rotate(stored.userId(), stored.sessionId(), secrets.hash(refreshToken), now, stored.expiresAt());
-		return Optional.of(stored.demo()
-				? tokens.issueForDemo(stored.userId(), stored.sessionId(), stored.demoEndsAt(), refreshToken, now)
-				: tokens.issue(stored.userId(), stored.sessionId(), stored.privacyNoticeVersion(), stored.expiresAt(),
-						refreshToken, now));
+		return Optional.of(tokens.issue(stored.userId(), stored.sessionId(), stored.privacyNoticeVersion(),
+				stored.expiresAt(), refreshToken, now));
 	}
 
 }

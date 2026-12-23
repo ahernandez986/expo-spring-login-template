@@ -51,7 +51,7 @@ class AccessTokenTests {
 
 	private final SigningKeys keys = SigningKeys.temporary();
 
-	private final Map<String, Object> claims = claims(false);
+	private final Map<String, Object> claims = claims();
 
 	@Test
 	void aUserTokenHasOnlyTheExpectedClaims() throws Exception {
@@ -62,8 +62,8 @@ class AccessTokenTests {
 		assertThat(parsed.getHeader().toJSONObject()).containsOnly(Map.entry("alg", "ES256"),
 				Map.entry("kid", keys.active().getKeyID()));
 		assertThat(parsed.getPayload().toJSONObject()).isEqualTo(Map.of("iss", "starter", "aud",
-				"starter-api", "sub", USER.toString(), "sid", SESSION.toString(), "pv", "invented-1", "demo",
-				false, "iat", NOW.getEpochSecond(), "nbf", NOW.getEpochSecond(), "exp", NOW.getEpochSecond() + 900));
+				"starter-api", "sub", USER.toString(), "sid", SESSION.toString(), "pv", "invented-1",
+				"iat", NOW.getEpochSecond(), "nbf", NOW.getEpochSecond(), "exp", NOW.getEpochSecond() + 900));
 		assertThat(decode(token, 0).getSubject()).isEqualTo(USER.toString());
 	}
 
@@ -71,15 +71,15 @@ class AccessTokenTests {
 	void aTokenWithoutAcceptedNoticeOmitsItsVersion() {
 		String token = new JwtAccessTokenSigner(keys, IDENTITY).sign(AccessTokenClaims.forUser(USER, SESSION, null, NOW.plusSeconds(86_400), NOW));
 
-		assertThat(decode(token, 0).getClaims()).doesNotContainKey("pv").containsEntry("demo", false);
+		assertThat(decode(token, 0).getClaims()).doesNotContainKey("pv");
 	}
 
-	/** The demo ends in 60 seconds. */
+	/** The session ends in 60 seconds. */
 	@ParameterizedTest
-	@CsvSource({ "0, true", "59, true", "60, false", "61, false", "-1, false" })
-	void aDemoTokenHasNoTolerance(long seconds, boolean valid) {
+	@CsvSource({ "-31, false", "-30, true", "59, true", "89, true", "90, false" })
+	void aTokenOfASessionThatEndsHasTheSameTolerance(long seconds, boolean valid) {
 		String token = new JwtAccessTokenSigner(keys, IDENTITY)
-			.sign(AccessTokenClaims.forDemo(USER, SESSION, NOW.plusSeconds(60), NOW));
+			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(60), NOW));
 
 		assertThat(accepts(token, seconds)).isEqualTo(valid);
 	}
@@ -100,7 +100,7 @@ class AccessTokenTests {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "iss", "aud", "exp", "nbf", "sub", "sid", "demo" })
+	@ValueSource(strings = { "iss", "aud", "exp", "nbf", "sub", "sid" })
 	void everyClaimIsRequired(String claim) throws Exception {
 		claims.remove(claim);
 
@@ -109,7 +109,7 @@ class AccessTokenTests {
 
 	@ParameterizedTest
 	@CsvSource({ "iss, other", "iss, ''", "aud, other", "exp, text", "nbf, text", "sub, 1234567890", "sub, 1-1-1-1-1",
-			"sid, other", "demo, true" })
+			"sid, other" })
 	void wrongClaimsAreRejected(String claim, String value) throws Exception {
 		claims.put(claim, value);
 
@@ -152,7 +152,7 @@ class AccessTokenTests {
 	@Test
 	void alteredTokensAreRejected() throws Exception {
 		String[] parts = es256(claims).split("\\.");
-		Map<String, Object> altered = claims(false);
+		Map<String, Object> altered = claims();
 		altered.put("sub", UUID.randomUUID().toString());
 		byte[] signature = new Base64URL(parts[2]).decode();
 		signature[10] ^= 1;
@@ -235,9 +235,9 @@ class AccessTokenTests {
 		}
 	}
 
-	private static Map<String, Object> claims(boolean demo) {
+	private static Map<String, Object> claims() {
 		return new java.util.HashMap<>(Map.of("iss", "starter", "aud", "starter-api", "sub",
-				USER.toString(), "sid", SESSION.toString(), "demo", demo, "iat", NOW.getEpochSecond(), "nbf",
+				USER.toString(), "sid", SESSION.toString(), "iat", NOW.getEpochSecond(), "nbf",
 				NOW.getEpochSecond(), "exp", NOW.getEpochSecond() + 900));
 	}
 

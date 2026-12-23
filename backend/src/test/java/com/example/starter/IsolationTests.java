@@ -20,8 +20,6 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -56,8 +54,8 @@ class IsolationTests {
 	private static final Set<String> WITHOUT_USER_ID = Set.of("users", "refresh_tokens", "event_publication",
 			"flyway_schema_history");
 
-	/** One user with everything that the attacks try to reach. The secrets of a demo are invented. */
-	private record Person(boolean demo, String name, String device, Phone phone, String reauthenticationCode,
+	/** One user with everything that the attacks try to reach. */
+	private record Person(String name, String device, Phone phone, String reauthenticationCode,
 			String verifier, String permission) {
 	}
 
@@ -123,14 +121,13 @@ class IsolationTests {
 			.containsExactlyInAnyOrderElementsOf(WITHOUT_USER_ID);
 	}
 
-	@ParameterizedTest(name = "attacker is a demo: {0}, victim is a demo: {1}")
-	@CsvSource({ "false, false", "true, false", "false, true", "true, true" })
-	void nobodyReachesTheDataOfAnother(boolean attackerIsDemo, boolean victimIsDemo) throws Exception {
+	@Test
+	void nobodyReachesTheDataOfAnother() throws Exception {
 		for (var attack : attacks.entrySet()) {
 			jdbc.execute("TRUNCATE users, security_events CASCADE");
-			Person attacker = person(attackerIsDemo, SUB, FakeGoogle.EMAIL, "Persona Propia", "Atacante");
-			Person victim = person(victimIsDemo, OTHER_SUB, FakeGoogle.OTHER_EMAIL, "Persona Ajena", "Victima");
-			jdbc.update("UPDATE users SET privacy_notice_version = ? WHERE NOT is_demo", OLD_NOTICE);
+			Person attacker = person(SUB, FakeGoogle.EMAIL, "Persona Propia", "Atacante");
+			Person victim = person(OTHER_SUB, FakeGoogle.OTHER_EMAIL, "Persona Ajena", "Victima");
+			jdbc.update("UPDATE users SET privacy_notice_version = ?", OLD_NOTICE);
 			Map<String, List<String>> before = rowsOf(victim);
 			rememberSecrets(victim, before);
 			attacked.clear();
@@ -151,9 +148,8 @@ class IsolationTests {
 	private void readTheProfile(Person attacker, Person victim) throws Exception {
 		Map<String, Object> profile = JSONObjectUtils.parse(read(LoginFlow.ME, attacker, victim));
 
-		assertThat(profile).containsEntry("demo", attacker.demo());
 		assertThat(profile.get("name")).isEqualTo(attacker.name());
-		assertThat(profile.get("email")).isEqualTo(attacker.demo() ? null : FakeGoogle.EMAIL);
+		assertThat(profile.get("email")).isEqualTo(FakeGoogle.EMAIL);
 	}
 
 	private void listTheSessions(Person attacker, Person victim) throws Exception {
@@ -203,14 +199,14 @@ class IsolationTests {
 		HttpResponse<String> response = attack("POST", ACCEPTANCE, "{\"version\":\"" + LoginFlow.NOTICE + "\"}",
 				attacker, victim);
 
-		assertThat(response.statusCode()).isEqualTo(attacker.demo() ? 403 : 204);
+		assertThat(response.statusCode()).isEqualTo(204);
 		assertThat(jdbc.queryForObject("SELECT privacy_notice_version FROM users WHERE id = ?", String.class,
-				attacker.phone().user())).isEqualTo(attacker.demo() ? null : LoginFlow.NOTICE);
+				attacker.phone().user())).isEqualTo(LoginFlow.NOTICE);
 	}
 
 	private void askForAReauthentication(Person attacker, Person victim) throws Exception {
 		assertThat(attack("POST", LoginFlow.REAUTH, app().reauthenticationBody(), attacker, victim).statusCode())
-			.isEqualTo(attacker.demo() ? 403 : 200);
+			.isEqualTo(200);
 	}
 
 	/** The attacker even has the verifier. */
@@ -219,10 +215,10 @@ class IsolationTests {
 
 		assertThat(attack("POST", LoginFlow.REAUTH_EXCHANGE,
 				body.formatted(victim.reauthenticationCode(), victim.verifier()), attacker, victim)
-			.statusCode()).isEqualTo(attacker.demo() ? 403 : 400);
+			.statusCode()).isEqualTo(400);
 		assertThat(app()
 			.exchangeReauthentication(attacker.phone(), attacker.reauthenticationCode(), attacker.verifier())
-			.statusCode()).isEqualTo(attacker.demo() ? 403 : 200);
+			.statusCode()).isEqualTo(200);
 	}
 
 	private void deleteTheAccount(Person attacker, Person victim) throws Exception {
@@ -230,7 +226,7 @@ class IsolationTests {
 
 		assertThat(call("GET", LoginFlow.ME, attacker).statusCode()).isEqualTo(200);
 		assertThat(app().deleteAccount(attacker.phone(), attacker.permission()).statusCode())
-			.isEqualTo(attacker.demo() ? 403 : 204);
+			.isEqualTo(204);
 	}
 
 	/**
@@ -270,18 +266,14 @@ class IsolationTests {
 
 	// The two users.
 
-	private Person person(boolean demo, String sub, String email, String name, String device) throws Exception {
-		if (demo) {
-			return new Person(true, null, device, Phone.of(app().startDemo(device)), FakeGoogle.random(),
-					FakeGoogle.random(), FakeGoogle.random());
-		}
+	private Person person(String sub, String email, String name, String device) throws Exception {
 		Consumer<JWTClaimsSet.Builder> person = LoginFlow.person(sub, email).andThen(claims -> claims.claim("name", name));
 		app().signIn(person, device + " 2");
 		Phone phone = app().signIn(person, device);
 		String permission = app().permission(phone, person);
 		app().requestReauthentication(phone);
 		LoginFlow pending = app();
-		return new Person(false, name, device, phone, pending.reauthenticationCode(phone, person), pending.verifier,
+		return new Person(name, device, phone, pending.reauthenticationCode(phone, person), pending.verifier,
 				permission);
 	}
 
@@ -293,10 +285,8 @@ class IsolationTests {
 			rows.put(table, rows(table, "user_id = ?", user));
 		}
 		assertThat(rows).containsKeys("sessions", "security_events", "reauthentication_permissions");
-		if (!person.demo()) {
-			assertThat(rows).as("the victim has something to lose in every table")
-				.allSatisfy((table, found) -> assertThat(found).as(table).isNotEmpty());
-		}
+		assertThat(rows).as("the victim has something to lose in every table")
+			.allSatisfy((table, found) -> assertThat(found).as(table).isNotEmpty());
 		rows.put("users", rows("users", "id = ?", user));
 		rows.put("refresh_tokens",
 				rows("refresh_tokens", "session_id IN (SELECT id FROM sessions WHERE user_id = ?)", user));

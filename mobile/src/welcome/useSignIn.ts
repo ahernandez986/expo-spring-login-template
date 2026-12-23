@@ -2,14 +2,12 @@ import { useCallback, useRef, useState } from 'react';
 
 import { usePrivacyNotice } from '../privacy/PrivacyNoticeProvider';
 import type { Session } from '../session/session';
-import { signInToDemo, signInWithGoogle, type SignInFailure, type SignInResult } from '../session/signIn';
-
-export type SignInMethod = 'google' | 'demo';
+import { signInWithGoogle, type SignInFailure, type SignInResult } from '../session/signIn';
 
 export type SignInState =
   | { step: 'idle' }
-  | { step: 'connecting' | 'browser' | 'finishing'; method: SignInMethod }
-  | { step: 'failed'; method: SignInMethod; failure: SignInFailure }
+  | { step: 'connecting' | 'browser' | 'finishing' }
+  | { step: 'failed'; failure: SignInFailure }
   /** The notice is not the one that the screen offered, so the person must see it before accepting. */
   | { step: 'noticeChanged' };
 
@@ -21,13 +19,13 @@ export function useSignIn(baseUrl: string, session: Session) {
   const attempts = useRef(0);
 
   const signIn = useCallback(
-    async (method: SignInMethod) => {
+    async () => {
       if (busy.current) {
         return;
       }
       busy.current = true;
       const number = ++attempts.current;
-      setState({ step: 'connecting', method });
+      setState({ step: 'connecting' });
 
       const attempt = async (): Promise<SignInResult | 'cancelled' | 'noticeChanged'> => {
         // The server is awake after this, so the login code does not expire while it starts.
@@ -38,15 +36,11 @@ export function useSignIn(baseUrl: string, session: Session) {
         if (typeof current === 'string') {
           return { reason: current };
         }
-        if (method === 'demo') {
-          setState({ step: 'finishing', method });
-          return signInToDemo(baseUrl);
-        }
         if (shown && shown.version !== current.version) {
           return 'noticeChanged';
         }
-        setState({ step: 'browser', method });
-        return signInWithGoogle(baseUrl, current.version, () => setState({ step: 'finishing', method }));
+        setState({ step: 'browser' });
+        return signInWithGoogle(baseUrl, current.version, () => setState({ step: 'finishing' }));
       };
 
       const result = await attempt().catch((): SignInFailure => ({ reason: 'failed' }));
@@ -61,12 +55,12 @@ export function useSignIn(baseUrl: string, session: Session) {
       const failure: SignInFailure | null =
         'reason' in result
           ? result
-          : (await session.start(result.tokens, result.requestedAt, method === 'demo'))
+          : (await session.start(result.tokens, result.requestedAt))
             ? null
             : { reason: 'unavailable' };
       busy.current = false;
       if (failure) {
-        setState({ step: 'failed', method, failure });
+        setState({ step: 'failed', failure });
       }
     },
     [baseUrl, load, session, shown],

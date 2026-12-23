@@ -24,8 +24,6 @@ const SIGNED_OUT_MESSAGES = {
     'Tu sesión terminó y es probable que tu cuenta ya se haya borrado. Si entras de nuevo con Google y ya no existía, empezarás con una cuenta vacía.',
 };
 
-const DEMO = 'Probar demo sin cuenta';
-
 interface Props {
   baseUrl: string;
   session: Session;
@@ -60,20 +58,18 @@ export function WelcomeScreen({ baseUrl, session, onOpenNotice }: Props) {
       <Screen>
         <StatusView
           detail="Esto suele tardar unos segundos."
-          title={state.method === 'demo' ? 'Preparando el demo…' : 'Iniciando tu sesión…'}
+          title="Iniciando tu sesión…"
         />
       </Screen>
     );
   }
   if (state.step === 'failed' && state.failure.reason !== 'cancelled') {
     const { retry, ...message } = describeFailure(state.failure);
-    const demoHelps = state.method === 'google' && !retry;
     return (
       <Screen>
         <StatusView tone="danger" {...message}>
-          {retry && <Button label="Reintentar" onPress={() => void signIn(state.method)} />}
-          {demoHelps && <Button label={DEMO} onPress={() => void signIn('demo')} />}
-          <Button kind={retry || demoHelps ? 'secondary' : 'primary'} label="Volver al inicio" onPress={reset} />
+          {retry && <Button label="Reintentar" onPress={() => void signIn()} />}
+          <Button kind={retry ? 'secondary' : 'primary'} label="Volver al inicio" onPress={reset} />
         </StatusView>
       </Screen>
     );
@@ -87,8 +83,7 @@ export function WelcomeScreen({ baseUrl, session, onOpenNotice }: Props) {
             ? 'El aviso de privacidad cambió. Puedes leerlo antes de continuar con Google.'
             : null
       }
-      onDemo={() => void signIn('demo')}
-      onGoogle={() => void signIn('google')}
+      onGoogle={() => void signIn()}
       onOpenNotice={() => {
         if (!notice) {
           // Before the screen opens, so it does not start with the error of an earlier attempt.
@@ -104,11 +99,10 @@ interface WelcomeProps {
   /** About the last attempt. */
   message: string | null;
   onGoogle: () => void;
-  onDemo: () => void;
   onOpenNotice: () => void;
 }
 
-function Welcome({ message: attempt, onGoogle, onDemo, onOpenNotice }: WelcomeProps) {
+function Welcome({ message: attempt, onGoogle, onOpenNotice }: WelcomeProps) {
   const state = useSessionState();
   const reason = state.status === 'signedOut' ? state.reason : null;
   const message = attempt ?? (reason && SIGNED_OUT_MESSAGES[reason]);
@@ -154,13 +148,7 @@ function Welcome({ message: attempt, onGoogle, onDemo, onOpenNotice }: WelcomePr
               <Text style={styles.linkText}>Aviso de privacidad</Text>
             </Pressable>
           </View>
-          <View style={styles.buttons}>
-            <GoogleButton onPress={onGoogle} />
-            <Button kind="secondary" label={DEMO} onPress={onDemo} />
-          </View>
-          <Text style={[styles.note, styles.demoNote]}>
-            El demo guarda el modelo de tu dispositivo y las fechas de uso. Se borra después de 24 horas.
-          </Text>
+          <GoogleButton onPress={onGoogle} />
         </View>
       </ScrollView>
     </Screen>
@@ -200,6 +188,4 @@ const styles = StyleSheet.create({
   consent: { alignItems: 'center', columnGap: spacing.tiny, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
   link: { justifyContent: 'center', minHeight: minTouchTarget },
   linkText: { ...typography.small, color: colors.primary, textDecorationLine: 'underline' },
-  buttons: { gap: spacing.compact },
-  demoNote: { marginTop: spacing.compact },
 });

@@ -33,7 +33,7 @@ class ContractRulesTests {
 
 	private static final Set<String> PUBLIC_OPERATIONS = Set.of("GET /actuator/health", "GET /.well-known/jwks.json",
 			"GET /api/v1/auth/google/start", "GET /api/v1/auth/google/callback", "POST /api/v1/auth/exchange",
-			"POST /api/v1/auth/refresh", "POST /api/v1/auth/demo", "GET /api/v1/auth/reauth/start",
+			"POST /api/v1/auth/refresh", "GET /api/v1/auth/reauth/start",
 			"GET /api/v1/privacy-notice");
 
 	/** URLs reach logs and the browser history, so none of these is a token. */
@@ -47,6 +47,9 @@ class ContractRulesTests {
 
 	private static final String TOKENS = """
 			{"accessToken": "invented", "expiresIn": 900, "refreshToken": "%s"}""".formatted("app_rt_" + RANDOM);
+
+	private static final String ME = """
+			{"name": "Persona Inventada", "email": "persona_inventada@gmail.com"}""";
 
 	private static final String KEY = """
 			{"kty": "EC", "crv": "P-256", "x": "%1$s", "y": "%1$s", "kid": "one", "use": "sig", "alg": "ES256"}"""
@@ -88,8 +91,8 @@ class ContractRulesTests {
 	void validResponsesAreAccepted() {
 		assertThat(errors("/api/v1/auth/exchange", Method.POST, tokens(TOKENS).build())).isEmpty();
 		assertThat(errors("/.well-known/jwks.json", Method.GET, json("{\"keys\": [" + KEY + "]}"))).isEmpty();
-		assertThat(errors("/api/v1/me", Method.GET, json("{\"demo\": true, \"demoEndsAt\": \"2030-01-01T00:00:00Z\"}"))).isEmpty();
-		assertThat(errors("/api/v1/auth/demo", Method.POST, problem(429, null).withHeader("Retry-After", "60").build()))
+		assertThat(errors("/api/v1/me", Method.GET, json(ME))).isEmpty();
+		assertThat(errors("/api/v1/auth/refresh", Method.POST, problem(429, null).withHeader("Retry-After", "60").build()))
 			.isEmpty();
 		assertThat(errors("/api/v1/me", Method.GET, problem(401, null).withHeader("WWW-Authenticate", "Bearer").build()))
 			.isEmpty();
@@ -97,7 +100,6 @@ class ContractRulesTests {
 			.isEmpty();
 		assertThat(errors("/api/v1/me", Method.DELETE, problem(403, "/problems/reauthentication-required").build()))
 			.isEmpty();
-		assertThat(errors("/api/v1/me", Method.DELETE, problem(403, null).build())).isEmpty();
 	}
 
 	@Test
@@ -105,16 +107,18 @@ class ContractRulesTests {
 		assertThat(errors("/.well-known/jwks.json", Method.GET,
 				json("{\"keys\": [" + KEY.replace("}", ", \"d\": \"" + RANDOM + "\"}") + "]}")))
 			.isNotEmpty();
-		assertThat(errors("/api/v1/me", Method.GET, json("{\"demo\": false, \"sub\": \"invented\"}"))).isNotEmpty();
+		assertThat(errors("/api/v1/me", Method.GET, json(ME.replace("}", ", \"sub\": \"invented\"}")))).isNotEmpty();
 		assertThat(errors("/api/v1/auth/exchange", Method.POST, json(TOKENS))).as("no Cache-Control").isNotEmpty();
 		assertThat(errors("/api/v1/auth/exchange", Method.POST, tokens(TOKENS.replace("app_rt_", "")).build()))
 			.isNotEmpty();
 		assertThat(errors("/api/v1/auth/exchange", Method.POST, tokens(TOKENS.replace("900", "901")).build()))
 			.isNotEmpty();
-		assertThat(errors("/api/v1/auth/demo", Method.POST, problem(429, null).build())).isNotEmpty();
-		assertThat(errors("/api/v1/auth/demo", Method.POST, problem(503, null).build())).isNotEmpty();
+		assertThat(errors("/api/v1/auth/refresh", Method.POST, problem(429, null).build())).isNotEmpty();
+		assertThat(errors("/api/v1/auth/reauth", Method.POST, problem(503, null).build())).isNotEmpty();
 		assertThat(errors("/api/v1/me", Method.GET, problem(401, null).build())).isNotEmpty();
 		assertThat(errors("/api/v1/sessions", Method.GET, problem(403, null).build())).as("no type").isNotEmpty();
+		assertThat(errors("/api/v1/me", Method.DELETE, problem(403, null).build())).as("no type").isNotEmpty();
+		assertThat(errors("/api/v1/me", Method.GET, json("{\"name\": \"Persona Inventada\"}"))).as("no email").isNotEmpty();
 		assertThat(errors("/api/v1/me", Method.DELETE, problem(403, "/problems/other").build())).isNotEmpty();
 	}
 
@@ -164,14 +168,14 @@ class ContractRulesTests {
 	@ParameterizedTest
 	@ValueSource(strings = { "iPhone 15", "iPhone de prueba ñ", "x" })
 	void deviceNamesAreAccepted(String name) {
-		assertThat(errors(validator.validateRequest(demo(name)))).isEmpty();
+		assertThat(errors(validator.validateRequest(exchange(name)))).isEmpty();
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = { "", " ", " iPhone", "iPhone\\n15", "iPhone\\u0000",
 			"1234567890123456789012345678901234567890123456789012345678901" })
 	void invalidDeviceNamesAreRejected(String name) {
-		assertThat(errors(validator.validateRequest(demo(name)))).isNotEmpty();
+		assertThat(errors(validator.validateRequest(exchange(name)))).isNotEmpty();
 	}
 
 	private static List<String> violations(String contract) {
@@ -232,10 +236,10 @@ class ContractRulesTests {
 		return reference.substring(reference.lastIndexOf('/') + 1);
 	}
 
-	private static SimpleRequest demo(String deviceName) {
-		return SimpleRequest.Builder.post("/api/v1/auth/demo")
+	private static SimpleRequest exchange(String deviceName) {
+		return SimpleRequest.Builder.post("/api/v1/auth/exchange")
 			.withContentType("application/json")
-			.withBody("{\"deviceName\": \"" + deviceName + "\"}")
+			.withBody("{\"code\": \"%1$s\", \"codeVerifier\": \"%1$s\", \"deviceName\": \"%2$s\"}".formatted(RANDOM, deviceName))
 			.build();
 	}
 

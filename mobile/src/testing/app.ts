@@ -34,13 +34,10 @@ export const notice = (version = '1') =>
 /** Null if the person never accepted a version. */
 export const profile = (version: string | null = '1') =>
   json({
-    demo: false,
     name: 'Mariana Ejemplo',
     email: 'mariana@example.com',
     ...(version && { privacyNotice: { version, acceptedAt: '2027-01-04T18:00:00Z' } }),
   });
-
-export const demoProfile = json({ demo: true, demoEndsAt: '2026-12-24T13:30:00Z' });
 
 /** The app always starts in Inicio, and goes to the other screens from there. */
 export async function open(path?: Href) {
@@ -54,10 +51,10 @@ export async function open(path?: Href) {
 export const press = async (name: string | RegExp) =>
   fireEvent.press(await screen.findByRole('button', { name }));
 
-export const storeSession = ({ demo = false, expiresAt = Date.now() + 900_000 } = {}) =>
+export const storeSession = ({ expiresAt = Date.now() + 900_000 } = {}) =>
   keychain.items.set(
     'session',
-    JSON.stringify({ accessToken: 'access-1', refreshToken: REFRESH_1, expiresAt, server: BASE_URL, demo }),
+    JSON.stringify({ accessToken: 'access-1', refreshToken: REFRESH_1, expiresAt, server: BASE_URL }),
   );
 
 /** Presses a button of the last alert, which the tests must have replaced. */

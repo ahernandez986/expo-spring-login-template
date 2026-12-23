@@ -34,7 +34,6 @@ class JwtAccessTokenSigner implements AccessTokenSigner {
 			.audience(List.of(identity.audience()))
 			.subject(claims.userId().toString())
 			.claim("sid", claims.sessionId().toString())
-			.claim("demo", claims.demo())
 			.issuedAt(claims.issuedAt())
 			.notBefore(claims.issuedAt())
 			.expiresAt(claims.expiresAt());

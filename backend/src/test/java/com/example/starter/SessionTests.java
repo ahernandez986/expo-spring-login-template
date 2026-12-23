@@ -541,6 +541,15 @@ class SessionTests {
 				renewed.accessToken(), FakeGoogle.EMAIL, "app_rt_");
 	}
 
+	/** Without an email there is nothing to compare with the list. */
+	@Test
+	void aUserWithoutAGoogleIdentityDoesNotRefresh() throws Exception {
+		Phone phone = signIn();
+		jdbc.update("DELETE FROM user_identities");
+
+		assertRejected(refresh(phone));
+	}
+
 	private Phone signIn() throws Exception {
 		return signIn("iPhone 15");
 	}

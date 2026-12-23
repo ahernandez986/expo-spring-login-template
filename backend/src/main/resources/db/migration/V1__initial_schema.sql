@@ -5,19 +5,13 @@
 CREATE TABLE users
 (
     id                         UUID PRIMARY KEY,
-    name                       TEXT,
+    name                       TEXT NOT NULL,
     privacy_notice_version     TEXT,
     privacy_notice_accepted_at TIMESTAMP WITH TIME ZONE,
-    is_demo                    BOOLEAN NOT NULL,
-    expires_at                 TIMESTAMP WITH TIME ZONE,
     created_at                 TIMESTAMP WITH TIME ZONE NOT NULL,
-    CONSTRAINT users_only_demo_expires CHECK (is_demo = (expires_at IS NOT NULL)),
-    CONSTRAINT users_demo_has_no_profile
-        CHECK (NOT is_demo OR (name IS NULL AND privacy_notice_version IS NULL)),
     CONSTRAINT users_privacy_notice_complete
         CHECK ((privacy_notice_version IS NULL) = (privacy_notice_accepted_at IS NULL))
 );
-CREATE INDEX users_expires_at_idx ON users (expires_at) WHERE expires_at IS NOT NULL;
 
 -- The only table with an email. A person who is not authorized never gets a row.
 CREATE TABLE user_identities
@@ -45,7 +39,7 @@ CREATE TABLE sessions
     CONSTRAINT sessions_device_name_length CHECK (char_length(device_name) BETWEEN 1 AND 60),
     CONSTRAINT sessions_revocation_complete CHECK ((revoked_at IS NULL) = (revocation_reason IS NULL)),
     CONSTRAINT sessions_revocation_reason_known
-        CHECK (revocation_reason IN ('SIGNED_OUT', 'CLOSED_BY_USER', 'REFRESH_REUSE', 'EMAIL_REMOVED')),
+        CHECK (revocation_reason IN ('SIGNED_OUT', 'CLOSED_BY_USER', 'REFRESH_REUSE', 'CODE_REUSE', 'EMAIL_REMOVED')),
     -- Lets other tables require that a session belongs to their user.
     CONSTRAINT sessions_id_user_id_key UNIQUE (id, user_id)
 );
@@ -84,7 +78,10 @@ CREATE TABLE login_codes
     CONSTRAINT login_codes_session_of_user
         FOREIGN KEY (session_id, user_id) REFERENCES sessions (id, user_id) ON DELETE CASCADE,
     CONSTRAINT login_codes_purpose_known CHECK (purpose IN ('LOGIN', 'REAUTH')),
-    CONSTRAINT login_codes_only_reauth_has_session CHECK ((purpose = 'REAUTH') = (session_id IS NOT NULL)),
+    CONSTRAINT login_codes_reauth_has_session CHECK (purpose <> 'REAUTH' OR session_id IS NOT NULL),
+    -- Once used, a login code remembers the session that it opened, so using it again can close it.
+    CONSTRAINT login_codes_unused_login_has_no_session
+        CHECK (purpose <> 'LOGIN' OR session_id IS NULL OR used_at IS NOT NULL),
     CONSTRAINT login_codes_only_login_has_notice
         CHECK ((purpose = 'LOGIN') = (privacy_notice_version IS NOT NULL)),
     CONSTRAINT login_codes_hash_length CHECK (octet_length(code_hash) = 32),
@@ -152,3 +149,19 @@ CREATE TABLE security_events
 );
 CREATE INDEX security_events_user_id_occurred_at_idx ON security_events (user_id, occurred_at DESC);
 CREATE INDEX security_events_occurred_at_idx ON security_events (occurred_at);
+
+-- Outbox of Spring Modulith 2.2. Events carry identifiers only, and completed ones are deleted.
+CREATE TABLE event_publication
+(
+    id                     UUID PRIMARY KEY,
+    listener_id            TEXT NOT NULL,
+    event_type             TEXT NOT NULL,
+    serialized_event       TEXT NOT NULL,
+    publication_date       TIMESTAMP WITH TIME ZONE NOT NULL,
+    completion_date        TIMESTAMP WITH TIME ZONE,
+    status                 TEXT,
+    completion_attempts    INT,
+    last_resubmission_date TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX event_publication_serialized_event_hash_idx ON event_publication USING hash (serialized_event);
+CREATE INDEX event_publication_by_completion_date_idx ON event_publication (completion_date);

@@ -6,13 +6,8 @@ import java.util.UUID;
 
 public interface UserStore {
 
-	/**
-	 * @param name null for a demo
-	 * @param email null for a demo
-	 * @param demoEndsAt null unless it is a demo
-	 * @param privacyNoticeVersion the accepted version, or null if the user accepted none
-	 */
-	record UserProfile(String name, String email, boolean demo, Instant demoEndsAt, String privacyNoticeVersion,
+	/** @param privacyNoticeVersion the accepted version, or null if the user accepted none */
+	record UserProfile(String name, String email, String privacyNoticeVersion,
 			Instant privacyNoticeAcceptedAt) {
 
 		/** Records print their fields, and these are personal data. */

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Asks for a recent login before a sensitive action. A demo cannot, because it has no Google account. */
+/** Asks for a recent login before a sensitive action. */
 @RestController
 class ReauthenticationController {
 
@@ -85,7 +85,6 @@ class ReauthenticationController {
 	@PostMapping(PATH)
 	ResponseEntity<ReauthenticationStart> request(@AuthenticationPrincipal Jwt token,
 			@RequestBody ReauthenticationRequest body) {
-		rejectDemo(token);
 		redirect.requireEnabled();
 		if (!GoogleLoginController.isValid(google, body.redirectUri(), body.state(), body.codeChallenge(),
 				body.codeChallengeMethod())) {
@@ -120,7 +119,6 @@ class ReauthenticationController {
 	@PostMapping(EXCHANGE_PATH)
 	ResponseEntity<ReauthenticationPermission> exchange(@AuthenticationPrincipal Jwt token,
 			@RequestBody ReauthenticationExchange body) {
-		rejectDemo(token);
 		if (!LoginExchangeController.isSecret(body.code())
 				|| !LoginExchangeController.isCodeVerifier(body.codeVerifier())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -132,12 +130,6 @@ class ReauthenticationController {
 				.cacheControl(CacheControl.noStore())
 				.body(ReauthenticationPermission.of(permission)))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
-	}
-
-	static void rejectDemo(Jwt token) {
-		if (PrivacyNoticeAuthorization.isDemo(token)) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-		}
 	}
 
 }

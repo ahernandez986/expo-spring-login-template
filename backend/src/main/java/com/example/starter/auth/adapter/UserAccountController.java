@@ -45,10 +45,10 @@ class UserAccountController {
 
 	/** The contract leaves out what has no value. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	record Me(String name, String email, boolean demo, Instant demoEndsAt, AcceptedNotice privacyNotice) {
+	record Me(String name, String email, AcceptedNotice privacyNotice) {
 
 		static Me of(UserProfile user) {
-			return new Me(user.name(), user.email(), user.demo(), user.demoEndsAt(),
+			return new Me(user.name(), user.email(),
 					user.privacyNoticeVersion() == null ? null
 							: new AcceptedNotice(user.privacyNoticeVersion(), user.privacyNoticeAcceptedAt()));
 		}
@@ -77,7 +77,6 @@ class UserAccountController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@AuthenticationPrincipal Jwt token,
 			@RequestHeader(name = "Reauthentication-Permission", required = false) String permission) {
-		ReauthenticationController.rejectDemo(token);
 		if (!LoginExchangeController.isSecret(permission) || !deleteAccount.delete(SessionController.userId(token),
 				SessionController.sessionId(token), permission)) {
 			ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.FORBIDDEN);
@@ -90,7 +89,6 @@ class UserAccountController {
 	@PostMapping(ACCEPTANCE_PATH)
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void acceptPrivacyNotice(@AuthenticationPrincipal Jwt token, @RequestBody PrivacyAcceptance body) {
-		ReauthenticationController.rejectDemo(token);
 		if (body.version() == null || !PRIVACY_NOTICE_VERSION.matcher(body.version()).matches()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}

@@ -67,30 +67,17 @@ class AuthSchemaTests {
 	}
 
 	@Test
-	void acceptsARealUserAndADemo() {
-		insertUser("Ana Ejemplo", "1.0", NOW, false, null);
-		insertUser(null, null, null, false, null);
-		insertUser(null, null, null, true, NOW.plusHours(24));
+	void acceptsAUserWithOrWithoutAnAcceptedNotice() {
+		insertUser("Ana Ejemplo", "1.0", NOW);
+		insertUser("Ana Ejemplo", null, null);
 
-		assertThat(count("users")).isEqualTo(3);
-	}
-
-	@Test
-	void onlyADemoExpires() {
-		assertViolates("users_only_demo_expires", () -> insertUser(null, null, null, true, null));
-		assertViolates("users_only_demo_expires", () -> insertUser("Ana", null, null, false, NOW));
-	}
-
-	@Test
-	void aDemoHasNoNameOrPrivacyNotice() {
-		assertViolates("users_demo_has_no_profile", () -> insertUser("Ana", null, null, true, NOW));
-		assertViolates("users_demo_has_no_profile", () -> insertUser(null, "1.0", NOW, true, NOW));
+		assertThat(count("users")).isEqualTo(2);
 	}
 
 	@Test
 	void thePrivacyNoticeKeepsItsVersionAndDateTogether() {
-		assertViolates("users_privacy_notice_complete", () -> insertUser("Ana", "1.0", null, false, null));
-		assertViolates("users_privacy_notice_complete", () -> insertUser("Ana", null, NOW, false, null));
+		assertViolates("users_privacy_notice_complete", () -> insertUser("Ana", "1.0", null));
+		assertViolates("users_privacy_notice_complete", () -> insertUser("Ana", null, NOW));
 	}
 
 	@Test
@@ -329,46 +316,10 @@ class AuthSchemaTests {
 		assertThat(count("users")).isEqualTo(1);
 	}
 
-	/** Version 4 shortens the sessions that were open before it. */
-	@Test
-	void olderSessionsAlsoEndFifteenDaysAfterTheirLogin() {
-		jdbc.execute("CREATE DATABASE before_v4");
-		DriverManagerDataSource before = new DriverManagerDataSource(
-				POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/before_v4"), POSTGRES.getUsername(),
-				POSTGRES.getPassword());
-		var flyway = Flyway.configure().dataSource(before).placeholders(Map.of("app_role", ""));
-		flyway.target("3").load().migrate();
-		JdbcTemplate old = new JdbcTemplate(before);
-		UUID user = UUID.randomUUID();
-		old.update("INSERT INTO users (id, is_demo, created_at) VALUES (?, FALSE, ?)", user, NOW);
-		OffsetDateTime login = NOW.plusNanos(900_000_000);
-		UUID session = oldSession(old, user, login, NOW.plusDays(40));
-		UUID demo = oldSession(old, user, login, NOW.plusHours(24));
-
-		flyway.target("4").load().migrate();
-
-		for (String ends : List.of("SELECT expires_at FROM sessions WHERE id = ?",
-				"SELECT expires_at FROM refresh_tokens WHERE session_id = ?")) {
-			assertThat(old.queryForObject(ends, OffsetDateTime.class, session)).isEqualTo(NOW.plusDays(15));
-			assertThat(old.queryForObject(ends, OffsetDateTime.class, demo)).isEqualTo(NOW.plusHours(24));
-		}
-	}
-
-	private static UUID oldSession(JdbcTemplate old, UUID user, OffsetDateTime login, OffsetDateTime end) {
-		UUID id = UUID.randomUUID();
-		old.update("""
-				INSERT INTO sessions (id, user_id, device_name, started_at, last_used_at, expires_at)
-				VALUES (?, ?, 'iPhone 15', ?, ?, ?)
-				""", id, user, login, login, end);
-		old.update("INSERT INTO refresh_tokens (id, session_id, token_hash, state, expires_at) VALUES (?, ?, ?, 'ACTIVE', ?)",
-				UUID.randomUUID(), id, hash(), end);
-		return id;
-	}
-
 	/** Exact lists, so that a review sees any new column. Those that accept null end in "?". */
 	@ParameterizedTest
 	@CsvSource({
-			"users, 'id name? privacy_notice_version? privacy_notice_accepted_at? is_demo expires_at? created_at'",
+			"users, 'id name privacy_notice_version? privacy_notice_accepted_at? created_at'",
 			"user_identities, 'id user_id provider sub email'",
 			"sessions, 'id user_id device_name started_at last_used_at expires_at revoked_at? revocation_reason?'",
 			"refresh_tokens, 'id session_id token_hash state expires_at'",
@@ -405,7 +356,7 @@ class AuthSchemaTests {
 
 	/** ADR 0012. The purge searches by date, except refresh tokens, which go with their session. */
 	@ParameterizedTest
-	@CsvSource({ "users, expires_at", "sessions, expires_at", "sessions, revoked_at", "login_codes, expires_at",
+	@CsvSource({ "sessions, expires_at", "sessions, revoked_at", "login_codes, expires_at",
 			"reauthentication_requests, expires_at", "reauthentication_permissions, expires_at",
 			"security_events, occurred_at", "refresh_tokens, session_id", "sessions, user_id",
 			"user_identities, user_id", "security_events, 'user_id, occurred_at DESC'" })
@@ -429,16 +380,15 @@ class AuthSchemaTests {
 	}
 
 	private static UUID user() {
-		return insertUser("Ana Ejemplo", "1.0", NOW, false, null);
+		return insertUser("Ana Ejemplo", "1.0", NOW);
 	}
 
-	private static UUID insertUser(String name, String notice, OffsetDateTime acceptedAt, boolean demo,
-			OffsetDateTime expiresAt) {
+	private static UUID insertUser(String name, String notice, OffsetDateTime acceptedAt) {
 		UUID id = UUID.randomUUID();
 		jdbc.update("""
-				INSERT INTO users (id, name, privacy_notice_version, privacy_notice_accepted_at, is_demo, expires_at,
-					created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-				""", id, name, notice, acceptedAt, demo, expiresAt, NOW);
+				INSERT INTO users (id, name, privacy_notice_version, privacy_notice_accepted_at, created_at)
+				VALUES (?, ?, ?, ?, ?)
+				""", id, name, notice, acceptedAt, NOW);
 		return id;
 	}
 

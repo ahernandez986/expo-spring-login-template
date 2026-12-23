@@ -29,10 +29,7 @@ export type PrivacyNoticeProblem = {
 };
 
 export type ReauthenticationProblem = {
-    /**
-     * Absent for a demo user, who cannot reauthenticate.
-     */
-    type?: '/problems/reauthentication-required';
+    type: '/problems/reauthentication-required';
     title: string;
     status: 403;
     detail?: string;
@@ -70,14 +67,10 @@ export type RefreshRequest = {
     refreshToken: RefreshToken;
 };
 
-export type DemoRequest = {
-    deviceName: DeviceName;
-};
-
 export type Tokens = {
     accessToken: string;
     /**
-     * Seconds until the access token expires. Shorter when a demo is about to end.
+     * Seconds until the access token expires. Shorter when the session is about to end.
      */
     expiresIn: number;
     refreshToken: RefreshToken;
@@ -129,21 +122,10 @@ export type PrivacyAcceptance = {
 };
 
 export type Me = {
+    name: string;
+    email: string;
     /**
-     * Absent only for the demo.
-     */
-    name?: string;
-    /**
-     * Absent only for the demo.
-     */
-    email?: string;
-    demo: boolean;
-    /**
-     * Always present for the demo, and only for it.
-     */
-    demoEndsAt?: string;
-    /**
-     * Last accepted version. Absent for the demo and for a user who has not accepted any.
+     * Last accepted version. Absent for a user who has not accepted any.
      */
     privacyNotice?: {
         version: PrivacyNoticeVersion;
@@ -282,7 +264,7 @@ export type StartGoogleLoginErrors = {
      */
     400: Problem;
     /**
-     * Not available now, such as a login that is turned off or a full demo
+     * Not available now, such as a login that is turned off
      */
     503: Problem;
     /**
@@ -416,47 +398,6 @@ export type RefreshSessionResponses = {
 
 export type RefreshSessionResponse = RefreshSessionResponses[keyof RefreshSessionResponses];
 
-export type StartDemoData = {
-    body: DemoRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/auth/demo';
-};
-
-export type StartDemoErrors = {
-    /**
-     * Invalid request
-     */
-    400: Problem;
-    /**
-     * Body of more than 4 KB
-     */
-    413: Problem;
-    /**
-     * Too many attempts
-     */
-    429: Problem;
-    /**
-     * Not available now, such as a login that is turned off or a full demo
-     */
-    503: Problem;
-    /**
-     * Error
-     */
-    default: Problem;
-};
-
-export type StartDemoError = StartDemoErrors[keyof StartDemoErrors];
-
-export type StartDemoResponses = {
-    /**
-     * Tokens of the session
-     */
-    200: Tokens;
-};
-
-export type StartDemoResponse = StartDemoResponses[keyof StartDemoResponses];
-
 export type LogoutData = {
     body?: never;
     path?: never;
@@ -507,10 +448,6 @@ export type RequestReauthenticationErrors = {
      */
     401: Problem;
     /**
-     * Not available for demo users
-     */
-    403: Problem;
-    /**
      * Body of more than 4 KB
      */
     413: Problem;
@@ -519,7 +456,7 @@ export type RequestReauthenticationErrors = {
      */
     429: Problem;
     /**
-     * Not available now, such as a login that is turned off or a full demo
+     * Not available now, such as a login that is turned off
      */
     503: Problem;
     /**
@@ -561,7 +498,7 @@ export type StartReauthenticationErrors = {
      */
     429: Problem;
     /**
-     * Not available now, such as a login that is turned off or a full demo
+     * Not available now, such as a login that is turned off
      */
     503: Problem;
     /**
@@ -597,10 +534,6 @@ export type ExchangeReauthenticationCodeErrors = {
      * Missing, invalid, expired or revoked token
      */
     401: Problem;
-    /**
-     * Not available for demo users
-     */
-    403: Problem;
     /**
      * Body of more than 4 KB
      */
@@ -670,7 +603,7 @@ export type DeleteMeErrors = {
      */
     401: Problem;
     /**
-     * Missing, expired or used permission, with its type, or a demo user, without a type.
+     * Missing, expired or used permission
      */
     403: ReauthenticationProblem;
     /**
@@ -743,10 +676,6 @@ export type AcceptPrivacyNoticeErrors = {
      * Missing, invalid, expired or revoked token
      */
     401: Problem;
-    /**
-     * Not available for demo users
-     */
-    403: Problem;
     /**
      * That version is no longer the current one
      */

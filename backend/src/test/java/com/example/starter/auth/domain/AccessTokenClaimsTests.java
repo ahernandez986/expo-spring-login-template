@@ -24,33 +24,22 @@ class AccessTokenClaimsTests {
 	@Test
 	void aUserTokenLastsFifteenMinutes() {
 		assertThat(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW)).isEqualTo(new AccessTokenClaims(USER,
-				SESSION, "invented-1", false, SECOND, SECOND.plus(Duration.ofMinutes(15))));
+				SESSION, "invented-1", SECOND, SECOND.plus(Duration.ofMinutes(15))));
 	}
 
 	@ParameterizedTest
-	@CsvSource({ "2030-01-01T00:14:59.999Z, 2030-01-01T00:14:59Z", "2030-01-01T00:00:01Z, 2030-01-01T00:00:01Z" })
+	@CsvSource({ "2030-01-01T00:15:01Z, 2030-01-01T00:15:00Z", "2030-01-01T00:14:59.999Z, 2030-01-01T00:14:59Z",
+			"2030-01-01T00:00:01Z, 2030-01-01T00:00:01Z" })
 	void aUserTokenNeverOutlivesTheSession(Instant sessionEndsAt, Instant expiresAt) {
 		assertThat(AccessTokenClaims.forUser(USER, SESSION, "invented-1", sessionEndsAt, NOW))
-			.isEqualTo(new AccessTokenClaims(USER, SESSION, "invented-1", false, SECOND, expiresAt));
-	}
-
-	@ParameterizedTest
-	@CsvSource({ "2030-01-02T00:00:00Z, 2030-01-01T00:15:00Z", //
-			"2030-01-01T00:15:01Z, 2030-01-01T00:15:00Z", //
-			"2030-01-01T00:14:59.999Z, 2030-01-01T00:14:59Z", //
-			"2030-01-01T00:00:01Z, 2030-01-01T00:00:01Z" })
-	void aDemoTokenNeverOutlivesTheDemo(Instant demoEndsAt, Instant expiresAt) {
-		assertThat(AccessTokenClaims.forDemo(USER, SESSION, demoEndsAt, NOW))
-			.isEqualTo(new AccessTokenClaims(USER, SESSION, null, true, SECOND, expiresAt));
+			.isEqualTo(new AccessTokenClaims(USER, SESSION, "invented-1", SECOND, expiresAt));
 	}
 
 	@ParameterizedTest
 	@CsvSource({ "2030-01-01T00:00:00.950Z", "2030-01-01T00:00:00Z", "2029-12-31T23:59:59Z" })
-	void anEndedDemoGetsNoToken(Instant demoEndsAt) {
+	void anEndedSessionGetsNoToken(Instant sessionEndsAt) {
 		assertThatIllegalArgumentException()
-			.isThrownBy(() -> AccessTokenClaims.forDemo(USER, SESSION, demoEndsAt, NOW));
-		assertThatIllegalArgumentException()
-			.isThrownBy(() -> AccessTokenClaims.forUser(USER, SESSION, null, demoEndsAt, NOW));
+			.isThrownBy(() -> AccessTokenClaims.forUser(USER, SESSION, null, sessionEndsAt, NOW));
 	}
 
 }

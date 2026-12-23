@@ -383,23 +383,6 @@ class AccountDeletionTests {
 		assertThat(count("reauthentication_requests")).isZero();
 	}
 
-	@Test
-	void aDemoNeitherReauthenticatesNorDeletesItself() throws Exception {
-		Phone demo = Phone.of(app().startDemo("iPhone 15"));
-		String before = everything();
-		LoginFlow app = app();
-
-		for (HttpResponse<String> response : List.of(
-				app.post(LoginFlow.REAUTH, app.reauthenticationBody(), demo.accessToken()),
-				app.exchangeReauthentication(demo, FakeGoogle.random(), app.verifier), app.deleteAccount(demo, null),
-				app.deleteAccount(demo, FakeGoogle.random()))) {
-			assertThat(response.statusCode()).isEqualTo(403);
-			assertThat(response.body()).doesNotContain("\"type\"");
-			ContractTests.assertResponseMatches(response.request().uri().getPath(), response);
-		}
-		assertThat(everything()).isEqualTo(before);
-	}
-
 	// Deletion.
 
 	@Test

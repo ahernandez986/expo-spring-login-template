@@ -14,7 +14,7 @@ export function SessionProvider({ session, children }: { session: Session | null
       return;
     }
     void session.restore();
-    // Notices a session that was closed elsewhere, or a demo that ended, when the person comes back.
+    // Notices a session that was closed elsewhere when the person comes back.
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         void session.check();
@@ -45,10 +45,4 @@ const SIGNED_OUT: SessionState = { status: 'signedOut', reason: null };
 export function useSessionState(): SessionState {
   const session = useSession();
   return useSyncExternalStore(session?.subscribe ?? never, session?.getState ?? (() => SIGNED_OUT));
-}
-
-/** Whether the demo is in use, also before the server answers. */
-export function useDemo(): boolean {
-  const state = useSessionState();
-  return state.status === 'signedIn' && state.demo;
 }

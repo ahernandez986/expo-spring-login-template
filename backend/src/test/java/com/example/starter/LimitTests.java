@@ -148,45 +148,17 @@ class LimitTests {
 	}
 
 	@Test
-	void anAddressStartsThreeDemosPerHour() throws Exception {
-		for (int i = 0; i < 3; i++) {
-			assertThat(from(CLIENT).startDemo("iPhone 15").statusCode()).isEqualTo(200);
-		}
-		long connections = connectionsTaken();
-		assertRejected(from(CLIENT).startDemo("iPhone 15"), "3600");
-		assertThat(connectionsTaken()).isEqualTo(connections);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(3);
-
-		time.advance(Duration.ofMinutes(59));
-		assertRejected(from(CLIENT).startDemo("iPhone 15"), "60");
-		time.advance(Duration.ofMinutes(1));
-		assertThat(from(CLIENT).startDemo("iPhone 15").statusCode()).isEqualTo(200);
-	}
-
-	@Test
-	void everyoneTogetherStartsTwentyDemosPerHour() throws Exception {
-		for (int i = 0; i < 20; i++) {
-			assertThat(fromAnyone().startDemo("iPhone 15").statusCode()).isEqualTo(200);
-		}
-		long connections = connectionsTaken();
-		assertRejected(fromAnyone().startDemo("iPhone 15"), "180");
-		assertThat(connectionsTaken()).isEqualTo(connections);
-	}
-
-	@Test
 	void theFormatIsCheckedBeforeCounting() throws Exception {
 		// More than the largest limit by address, which is the one of refresh.
 		for (int i = 0; i < 31; i++) {
 			assertThat(from(CLIENT).get(LoginFlow.START, Map.of("state", "x")).statusCode()).isEqualTo(400);
 			assertThat(from(CLIENT).exchange("{}").statusCode()).isEqualTo(400);
 			assertThat(refresh(from(CLIENT), "invented").statusCode()).isEqualTo(400);
-			assertThat(from(CLIENT).startDemo("").statusCode()).isEqualTo(400);
 		}
 
 		assertThat(start(from(CLIENT)).statusCode()).isEqualTo(302);
 		assertThat(from(CLIENT).exchange(FakeGoogle.random(), FakeGoogle.random()).statusCode()).isEqualTo(400);
 		assertThat(refresh(from(CLIENT), unknownToken()).statusCode()).isEqualTo(401);
-		assertThat(from(CLIENT).startDemo("iPhone 15").statusCode()).isEqualTo(200);
 	}
 
 	@Test
@@ -314,7 +286,7 @@ class LimitTests {
 
 	/** The connection stays open, so an answer proves that the rest was not awaited. */
 	@ParameterizedTest
-	@ValueSource(strings = { LoginFlow.EXCHANGE, LoginFlow.REFRESH, LoginFlow.DEMO, LoginFlow.REAUTH,
+	@ValueSource(strings = { LoginFlow.EXCHANGE, LoginFlow.REFRESH, LoginFlow.REAUTH,
 			LoginFlow.REAUTH_EXCHANGE })
 	void theRestOfALargeBodyIsNotAwaited(String path) throws Exception {
 		assertThat(statusOf(path, "Transfer-Encoding: chunked", "2000\r\n" + "x".repeat(5000))).contains(" 413");
@@ -332,7 +304,6 @@ class LimitTests {
 	@Test
 	void everyRejectionIsCountedByItsKind(CapturedOutput output) throws Exception {
 		Phone phone = signIn();
-		Phone demo = Phone.of(fromAnyone().startDemo("iPhone 15"));
 		String unknown = unknownToken();
 		String code = FakeGoogle.random();
 
@@ -345,7 +316,7 @@ class LimitTests {
 		assertCounts("REAUTHENTICATION", 400, () -> fromAnyone().exchangeReauthentication(phone, code, code));
 		assertCounts("UNAUTHENTICATED", 401, () -> fromAnyone().call("GET", SESSIONS, "", null));
 		assertCounts("UNAUTHENTICATED", 401, () -> fromAnyone().call("GET", SESSIONS, "", "invented"));
-		assertCounts("FORBIDDEN", 403, () -> fromAnyone().deleteAccount(demo, null));
+		assertCounts("FORBIDDEN", 403, () -> fromAnyone().deleteAccount(phone, null));
 		for (int i = 0; i < 30; i++) {
 			refresh(from(CLIENT), unknown);
 		}
@@ -381,17 +352,16 @@ class LimitTests {
 	@Test
 	void theLinesOfTheRejectionsSayNothingAboutThePerson(CapturedOutput output) throws Exception {
 		Phone phone = signIn();
-		Phone demo = Phone.of(fromAnyone().startDemo("iPhone 15"));
 		String unknown = unknownToken();
 		String code = FakeGoogle.random();
 		refresh(fromAnyone(), unknown);
 		fromAnyone().exchange(code, code);
 		fromAnyone().call("GET", SESSIONS, "", "invented");
-		fromAnyone().deleteAccount(demo, null);
+		fromAnyone().deleteAccount(phone, null);
 
 		assertThat(output.getAll()).contains("Rejected REFRESH: ")
-			.doesNotContain(unknown, code, phone.accessToken(), demo.accessToken(), phone.user().toString(),
-					phone.session().toString(), demo.user().toString());
+			.doesNotContain(unknown, code, phone.accessToken(), phone.user().toString(),
+					phone.session().toString());
 	}
 
 	private void assertCounts(String kind, int status, Callable<HttpResponse<String>> request) throws Exception {

@@ -42,18 +42,16 @@ class AccessTokenValidator implements OAuth2TokenValidator<Jwt> {
 				&& identity.issuer().equals(jwt.getClaimAsString("iss"))
 				&& jwt.getAudience() != null && jwt.getAudience().contains(identity.audience())
 				&& isUuid(jwt.getSubject()) && isUuid(jwt.getClaimAsString("sid"))
-				&& jwt.getClaims().get("demo") instanceof Boolean demo
-				// The demo ends exactly on time.
-				&& isCurrent(jwt, demo ? Duration.ZERO : CLOCK_TOLERANCE)
+				&& isCurrent(jwt)
 				&& !revocations.include(UUID.fromString(jwt.getClaimAsString("sid")))
 				&& !revocations.include(UUID.fromString(jwt.getSubject()));
 		return valid ? OAuth2TokenValidatorResult.success() : INVALID;
 	}
 
-	private boolean isCurrent(Jwt jwt, Duration tolerance) {
+	private boolean isCurrent(Jwt jwt) {
 		Instant now = clock.instant();
-		return jwt.getExpiresAt() != null && now.isBefore(jwt.getExpiresAt().plus(tolerance))
-				&& jwt.getNotBefore() != null && !now.plus(tolerance).isBefore(jwt.getNotBefore());
+		return jwt.getExpiresAt() != null && now.isBefore(jwt.getExpiresAt().plus(CLOCK_TOLERANCE))
+				&& jwt.getNotBefore() != null && !now.plus(CLOCK_TOLERANCE).isBefore(jwt.getNotBefore());
 	}
 
 	private static boolean isUuid(String value) {

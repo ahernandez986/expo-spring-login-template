@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -256,19 +255,6 @@ class PrivacyNoticeTests {
 		assertThat(connectionsTaken()).isEqualTo(connections);
 	}
 
-	@Test
-	void onlyADemoIsExempt() throws Exception {
-		String demo = signer.sign(
-				AccessTokenClaims.forDemo(UUID.randomUUID(), UUID.randomUUID(), NOW.plus(Duration.ofHours(1)), NOW));
-
-		assertThat(app().call("GET", "/missing", "", demo).statusCode()).isEqualTo(404);
-
-		HttpResponse<String> response = app().call("POST", ACCEPTANCE, version(LoginFlow.NOTICE), demo);
-		assertThat(response.statusCode()).isEqualTo(403);
-		assertThat(response.body()).doesNotContain("privacy-notice-outdated");
-		ContractTests.assertResponseMatches(ACCEPTANCE, response);
-	}
-
 	// A new version, with sessions open.
 
 	@Test
@@ -341,7 +327,7 @@ class PrivacyNoticeTests {
 
 		ContractTests.assertResponseMatches(ME, response);
 		assertThat(JSONObjectUtils.parse(response.body()))
-			.isEqualTo(Map.of("name", "Persona Inventada", "email", FakeGoogle.EMAIL, "demo", false, "privacyNotice",
+			.isEqualTo(Map.of("name", "Persona Inventada", "email", FakeGoogle.EMAIL, "privacyNotice",
 					Map.of("version", OLD, "acceptedAt", NOW.minusSeconds(60).toString())));
 		assertThat(me(other)).containsEntry("email", FakeGoogle.OTHER_EMAIL)
 			.containsEntry("privacyNotice",
@@ -356,22 +342,7 @@ class PrivacyNoticeTests {
 	@Test
 	void whatHasNoValueIsAbsent() throws Exception {
 		Phone unfinished = app().showing(OLD).signIn(PERSON, "iPhone 15");
-		assertThat(me(unfinished)).containsOnlyKeys("name", "email", "demo");
-
-		UUID demo = UUID.randomUUID();
-		UUID session = UUID.randomUUID();
-		Instant ends = NOW.plus(Duration.ofHours(1));
-		jdbc.update("INSERT INTO users (id, is_demo, expires_at, created_at) VALUES (?, TRUE, ?, ?)", demo, utc(ends),
-				utc(NOW));
-		jdbc.update("""
-				INSERT INTO sessions (id, user_id, device_name, started_at, last_used_at, expires_at)
-				VALUES (?, ?, 'iPhone 15', ?, ?, ?)
-				""", session, demo, utc(NOW), utc(NOW), utc(ends));
-		HttpResponse<String> response = app().call("GET", ME, "",
-				signer.sign(AccessTokenClaims.forDemo(demo, session, ends, NOW)));
-
-		ContractTests.assertResponseMatches(ME, response);
-		assertThat(JSONObjectUtils.parse(response.body())).isEqualTo(Map.of("demo", true, "demoEndsAt", ends.toString()));
+		assertThat(me(unfinished)).containsOnlyKeys("name", "email");
 	}
 
 	/** RA-02: a valid token whose session is closed, as after a restart. */

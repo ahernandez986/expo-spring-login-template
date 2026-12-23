@@ -95,7 +95,7 @@ class BackendIntegrationTests {
 		assertThat(get(LoginFlow.CALLBACK + "?state=x&code=x").statusCode()).isEqualTo(400);
 
 		UUID user = UUID.randomUUID();
-		jdbc.update("INSERT INTO users (id, name, is_demo, created_at) VALUES (?, 'Persona Inventada', FALSE, now())", user);
+		jdbc.update("INSERT INTO users (id, name, created_at) VALUES (?, 'Persona Inventada', now())", user);
 		String code = FakeGoogle.random();
 		jdbc.update("""
 				INSERT INTO login_codes (id, user_id, purpose, code_hash, code_challenge, redirect_uri,
@@ -113,7 +113,7 @@ class BackendIntegrationTests {
 		LoginFlow flow = new LoginFlow(port, null);
 		UUID user = UUID.randomUUID();
 		UUID session = UUID.randomUUID();
-		jdbc.update("INSERT INTO users (id, name, is_demo, created_at) VALUES (?, 'Persona Inventada', FALSE, now())", user);
+		jdbc.update("INSERT INTO users (id, name, created_at) VALUES (?, 'Persona Inventada', now())", user);
 		jdbc.update("""
 				INSERT INTO sessions (id, user_id, device_name, started_at, last_used_at, expires_at)
 				VALUES (?, ?, 'iPhone 15', now(), now(), now() + interval '1 day')
@@ -135,7 +135,7 @@ class BackendIntegrationTests {
 		String token = "app_rt_" + FakeGoogle.random();
 		UUID user = UUID.randomUUID();
 		UUID session = UUID.randomUUID();
-		jdbc.update("INSERT INTO users (id, name, is_demo, created_at) VALUES (?, 'Persona Inventada', FALSE, now())", user);
+		jdbc.update("INSERT INTO users (id, name, created_at) VALUES (?, 'Persona Inventada', now())", user);
 		jdbc.update("""
 				INSERT INTO sessions (id, user_id, device_name, started_at, last_used_at, expires_at)
 				VALUES (?, ?, 'iPhone 15', now(), now(), now() + interval '30 days')
@@ -156,26 +156,12 @@ class BackendIntegrationTests {
 			.isTrue();
 	}
 
-	/** Whoever clones the repository can try the application without a Google client. */
 	@Test
-	void theDemoWorksWithTheLoginOff() throws Exception {
-		LoginFlow app = new LoginFlow(port, null);
-		LoginFlow.Phone demo = LoginFlow.Phone.of(app.startDemo("iPhone 15"));
-
-		LoginFlow.Phone renewed = LoginFlow.Phone
-			.of(app.post(LoginFlow.REFRESH, LoginFlow.refreshBody(demo.refreshToken()), null));
-
-		assertThat(app.call("GET", "/api/v1/me", "", renewed.accessToken()).statusCode()).isEqualTo(200);
-	}
-
-	@Test
-	void baselineMigrationRunsOnPostgres18() {
+	void theInitialSchemaRunsOnPostgres18() {
 		assertThat(jdbc.queryForObject("SELECT current_setting('server_version_num')::int / 10000", Integer.class))
 			.isEqualTo(18);
 		assertThat(jdbc.queryForObject("SELECT success FROM flyway_schema_history WHERE version = '1'", Boolean.class))
 			.isTrue();
-		assertThat(jdbc.queryForObject("SELECT obj_description('public'::regnamespace)", String.class))
-			.isEqualTo("Mi App");
 	}
 
 	private HttpResponse<String> get(String path) throws Exception {

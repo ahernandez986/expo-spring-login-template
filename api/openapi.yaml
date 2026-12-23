@@ -206,30 +206,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/auth/demo:
-    post:
-      operationId: startDemo
-      summary: Create a temporary demo user and its session
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DemoRequest'
-      responses:
-        '200':
-          $ref: '#/components/responses/Tokens'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '413':
-          $ref: '#/components/responses/ContentTooLarge'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
-        default:
-          $ref: '#/components/responses/Problem'
   /api/v1/auth/logout:
     post:
       operationId: logout
@@ -267,8 +243,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/DemoForbidden'
         '413':
           $ref: '#/components/responses/ContentTooLarge'
         '429':
@@ -333,8 +307,6 @@ paths:
           $ref: '#/components/responses/InvalidCode'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/DemoForbidden'
         '413':
           $ref: '#/components/responses/ContentTooLarge'
         '429':
@@ -390,8 +362,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: >-
-            Missing, expired or used permission, with its type, or a demo user, without a type.
+          description: Missing, expired or used permission
           content:
             application/problem+json:
               schema:
@@ -418,8 +389,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/DemoForbidden'
         '409':
           description: That version is no longer the current one
           content:
@@ -577,12 +546,6 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-    DemoForbidden:
-      description: Not available for demo users
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
     PrivacyNoticeOutdated:
       description: The user must accept the current privacy notice first
       content:
@@ -609,7 +572,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     ServiceUnavailable:
-      description: Not available now, such as a login that is turned off or a full demo
+      description: Not available now, such as a login that is turned off
       headers:
         Retry-After:
           required: true
@@ -671,12 +634,11 @@ components:
           format: uri-reference
     ReauthenticationProblem:
       type: object
-      required: [title, status]
+      required: [type, title, status]
       properties:
         type:
           type: string
           enum: [/problems/reauthentication-required]
-          description: Absent for a demo user, who cannot reauthenticate.
         title:
           type: string
         status:
@@ -730,12 +692,6 @@ components:
       properties:
         refreshToken:
           $ref: '#/components/schemas/RefreshToken'
-    DemoRequest:
-      type: object
-      required: [deviceName]
-      properties:
-        deviceName:
-          $ref: '#/components/schemas/DeviceName'
     Tokens:
       type: object
       required: [accessToken, expiresIn, refreshToken]
@@ -744,7 +700,7 @@ components:
           type: string
         expiresIn:
           type: integer
-          description: Seconds until the access token expires. Shorter when a demo is about to end.
+          description: Seconds until the access token expires. Shorter when the session is about to end.
           minimum: 1
           maximum: 900
         refreshToken:
@@ -815,23 +771,15 @@ components:
           $ref: '#/components/schemas/PrivacyNoticeVersion'
     Me:
       type: object
-      required: [demo]
+      required: [name, email]
       properties:
         name:
           type: string
-          description: Absent only for the demo.
         email:
           type: string
-          description: Absent only for the demo.
-        demo:
-          type: boolean
-        demoEndsAt:
-          type: string
-          format: date-time
-          description: Always present for the demo, and only for it.
         privacyNotice:
           type: object
-          description: Last accepted version. Absent for the demo and for a user who has not accepted any.
+          description: Last accepted version. Absent for a user who has not accepted any.
           required: [version, acceptedAt]
           properties:
             version:

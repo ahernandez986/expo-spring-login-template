@@ -7,12 +7,11 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 
 import type { Me } from '../api/generated';
 import { identity } from '../identity';
-import { DemoBanner } from '../session/DemoBanner';
-import { useDemo, useSession, useSessionState } from '../session/SessionProvider';
+import { useSession, useSessionState } from '../session/SessionProvider';
 import { colors, iconBox, radius, spacing, typography } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { Card, cardDivider } from '../ui/Card';
-import { dateAndTime, fullDate } from '../ui/dates';
+import { fullDate } from '../ui/dates';
 import { Screen } from '../ui/Screen';
 import { appVersion } from './appVersion';
 
@@ -24,14 +23,13 @@ interface Props {
 export function SettingsScreen({ onOpenSecurity, onOpenNotice }: Props) {
   const session = useSession();
   const state = useSessionState();
-  const demo = useDemo();
   const profile = state.status === 'signedIn' ? state.profile : null;
   const failed = state.status === 'signedIn' && state.profileFailed;
 
   const confirm = () =>
     Alert.alert(
       '¿Cerrar sesión?',
-      demo ? 'No podrás volver a abrir este demo.' : 'Para continuar, tendrás que entrar de nuevo con Google.',
+      'Para continuar, tendrás que entrar de nuevo con Google.',
       [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Cerrar sesión', style: 'destructive', onPress: () => void session?.signOut() },
@@ -40,13 +38,12 @@ export function SettingsScreen({ onOpenSecurity, onOpenNotice }: Props) {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <DemoBanner />
       <ScrollView contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={styles.title}>
           Ajustes
         </Text>
         <Card>
-          <Profile demo={demo} failed={failed} profile={profile} />
+          <Profile failed={failed} profile={profile} />
           {!profile && failed && (
             <View style={styles.retry}>
               <Button compact kind="secondary" label="Reintentar" onPress={() => void session?.check()} />
@@ -55,7 +52,7 @@ export function SettingsScreen({ onOpenSecurity, onOpenNotice }: Props) {
         </Card>
         <Card>
           <Row
-            detail={demo ? 'Sesiones y actividad' : 'Sesiones, actividad y borrar tu cuenta'}
+            detail="Sesiones, actividad y borrar tu cuenta"
             icon={Shield}
             onPress={onOpenSecurity}
             title="Seguridad"
@@ -83,12 +80,10 @@ function noticeDetail(profile: Me | null): string {
     : 'Qué datos guardamos y para qué';
 }
 
-function Profile({ demo, failed, profile }: { demo: boolean; failed: boolean; profile: Me | null }) {
-  const name = demo ? 'Modo demo' : (profile?.name ?? 'Tu cuenta');
+function Profile({ failed, profile }: { failed: boolean; profile: Me | null }) {
+  const name = profile?.name ?? 'Tu cuenta';
   const detail = profile
-    ? demo
-      ? profile.demoEndsAt && `Termina el ${dateAndTime(profile.demoEndsAt)}`
-      : profile.email
+    ? profile.email
     : failed
       ? 'No pudimos cargar tus datos.'
       : 'Cargando tus datos…';
@@ -101,7 +96,7 @@ function Profile({ demo, failed, profile }: { demo: boolean; failed: boolean; pr
       </View>
       <View style={styles.texts}>
         <Text style={styles.name}>{name}</Text>
-        {detail && <Text style={styles.detail}>{detail}</Text>}
+        <Text style={styles.detail}>{detail}</Text>
       </View>
     </View>
   );

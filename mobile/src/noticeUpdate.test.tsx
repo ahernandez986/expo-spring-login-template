@@ -8,7 +8,6 @@ import {
   HOME,
   ROUTES,
   chooseInAlert,
-  demoProfile,
   noContent,
   notice,
   open,
@@ -148,16 +147,6 @@ describe('notice update', () => {
     expect(await screen.findByText('Acepta el aviso de privacidad')).toBeTruthy();
     expect(screen.getByText(/borraremos tu cuenta a partir de las 24 horas/)).toBeTruthy();
     expect(screen.queryByText(/Tus datos no se borran/)).toBeNull();
-  });
-
-  it('never asks the demo', async () => {
-    const { to } = fakeServer({ [ROUTES.me]: [demoProfile], [ROUTES.notice]: [notice('2')] });
-    storeSession({ demo: true });
-    await open('/settings');
-    await screen.findByText(/^Termina el/);
-
-    expect(to(ROUTES.notice)).toHaveLength(0);
-    expect(screen.queryByText(TITLE)).toBeNull();
   });
 
   it('shows the newest version if it changed while the person was reading', async () => {

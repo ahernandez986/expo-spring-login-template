@@ -11,14 +11,6 @@ enum PublicRoute {
 	REAUTHENTICATION_START,
 
 	/** The app refreshes every 15 minutes, and people on one network share the address. */
-	REFRESH,
-
-	/** Each one creates a user, so an address gets its places back together, after the whole period. */
-	DEMO;
-
-	/** Whether an address recovers all its attempts at once, and not little by little. */
-	boolean addressRecoversTogether() {
-		return this == DEMO;
-	}
+	REFRESH
 
 }

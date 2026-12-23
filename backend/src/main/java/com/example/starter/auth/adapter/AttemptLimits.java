@@ -21,7 +21,7 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * Counts attempts in memory, so an attack does not reach the database
  * (docs/adr/0007-limites-en-memoria.md). It is empty after a restart. Each limit allows its attempts
- * at once and recovers them little by little during its period, except where a route says otherwise.
+ * at once and recovers them little by little during its period.
  */
 class AttemptLimits implements RefreshLimit {
 
@@ -60,9 +60,8 @@ class AttemptLimits implements RefreshLimit {
 		};
 		for (PublicRoute route : PublicRoute.values()) {
 			RouteLimit limit = settings.routes().get(route);
-			byAddress.put(route,
-					new Counters<>(limit.perAddress(), limit.period(), route.addressRecoversTogether(), ticker));
-			global.put(route, bucket(limit.global(), limit.period(), false));
+			byAddress.put(route, new Counters<>(limit.perAddress(), limit.period(), ticker));
+			global.put(route, bucket(limit.global(), limit.period()));
 		}
 		this.refreshes = counters(settings.sessions().refresh(), ticker);
 		this.reauthentications = counters(settings.sessions().reauthentication(), ticker);
@@ -70,7 +69,7 @@ class AttemptLimits implements RefreshLimit {
 	}
 
 	private Counters<UUID> counters(SessionLimit limit, Ticker ticker) {
-		return new Counters<>(limit.attempts(), limit.period(), false, ticker);
+		return new Counters<>(limit.attempts(), limit.period(), ticker);
 	}
 
 	/** After checking the format and before using the database. */
@@ -103,10 +102,9 @@ class AttemptLimits implements RefreshLimit {
 		return byAddress.get(route).size();
 	}
 
-	private Bucket bucket(int attempts, Duration period, boolean together) {
+	private Bucket bucket(int attempts, Duration period) {
 		return Bucket.builder()
-			.addLimit(limit -> together ? limit.capacity(attempts).refillIntervally(attempts, period)
-					: limit.capacity(attempts).refillGreedy(attempts, period))
+			.addLimit(limit -> limit.capacity(attempts).refillGreedy(attempts, period))
 			.withCustomTimePrecision(time)
 			.build();
 	}
@@ -126,12 +124,9 @@ class AttemptLimits implements RefreshLimit {
 
 		private final Duration period;
 
-		private final boolean together;
-
-		Counters(int attempts, Duration period, boolean together, Ticker ticker) {
+		Counters(int attempts, Duration period, Ticker ticker) {
 			this.attempts = attempts;
 			this.period = period;
-			this.together = together;
 			// After a whole period without attempts, a counter is full again and can be forgotten.
 			this.buckets = Caffeine.newBuilder()
 				.maximumSize(MAX_COUNTERS)
@@ -142,7 +137,7 @@ class AttemptLimits implements RefreshLimit {
 		}
 
 		void count(K key) {
-			consume(buckets.get(key, absent -> bucket(attempts, period, together)));
+			consume(buckets.get(key, absent -> bucket(attempts, period)));
 		}
 
 		long size() {

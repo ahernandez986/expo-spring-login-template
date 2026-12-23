@@ -4,9 +4,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { SecurityEvent, Session as DeviceSession } from '../api/generated';
-import { DemoBanner } from '../session/DemoBanner';
 import type { Session } from '../session/session';
-import { useDemo } from '../session/SessionProvider';
 import { colors, iconBox, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { BackButton } from '../ui/BackButton';
 import { Banner } from '../ui/Banner';
@@ -33,7 +31,6 @@ interface Props {
 }
 
 export function SecurityScreen({ session, onBack, onDeleteAccount }: Props) {
-  const demo = useDemo();
   const { data, failure, message, closing, retry, close } = useSecurity(session);
   const slow = useSlow(closing !== null);
 
@@ -46,7 +43,6 @@ export function SecurityScreen({ session, onBack, onDeleteAccount }: Props) {
 
   return (
     <Screen>
-      <DemoBanner />
       <BackButton onPress={onBack} />
       {data ? (
         <>
@@ -65,13 +61,13 @@ export function SecurityScreen({ session, onBack, onDeleteAccount }: Props) {
               sessions={data.sessions}
             />
             <Activity events={data.events} />
-            {!demo && <DangerTextButton label="Borrar mi cuenta" onPress={onDeleteAccount} />}
+            <DangerTextButton label="Borrar mi cuenta" onPress={onDeleteAccount} />
           </ScrollView>
         </>
       ) : failure ? (
         <StatusView tone="danger" {...CONNECTION_MESSAGES[failure]}>
           <Button label="Reintentar" onPress={retry} />
-          {!demo && <DangerTextButton label="Borrar mi cuenta" onPress={onDeleteAccount} />}
+          <DangerTextButton label="Borrar mi cuenta" onPress={onDeleteAccount} />
         </StatusView>
       ) : (
         <ConnectingView />
