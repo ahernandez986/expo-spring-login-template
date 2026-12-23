@@ -2,7 +2,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
 import { callApi, type ApiResult } from '../api/callApi';
-import { exchangeLoginCode, startDemo, type StartGoogleLoginData, type Tokens } from '../api/generated';
+import { exchangeLoginCode, type StartGoogleLoginData, type Tokens } from '../api/generated';
 import { createClient } from '../api/generated/client';
 import { deviceName } from './deviceName';
 import { challengeOf, randomValue } from './pkce';
@@ -10,7 +10,7 @@ import { challengeOf, randomValue } from './pkce';
 export type SignInFailure =
   | { reason: 'offline' | 'unavailable' | 'unauthorized' | 'expired' | 'failed' }
   | { reason: 'cancelled' }
-  | { reason: 'tooMany' | 'demoFull'; /** Seconds. */ wait: number | null };
+  | { reason: 'tooMany'; /** Seconds. */ wait: number | null };
 
 export type SignInResult = { tokens: Tokens; requestedAt: number } | SignInFailure;
 
@@ -90,18 +90,6 @@ export async function signInWithGoogle(
     return { reason: 'expired' };
   }
   return toResult(exchange, requestedAt);
-}
-
-/** Creates a demo that lasts 24 hours. */
-export async function signInToDemo(baseUrl: string): Promise<SignInResult> {
-  const requestedAt = Date.now();
-  const demo = await callApi((signal) =>
-    startDemo({ client: createClient({ baseUrl }), body: { deviceName: deviceName() }, signal }),
-  );
-  if (demo.kind === 'error' && demo.status === 503 && demo.retryAfter) {
-    return { reason: 'demoFull', wait: demo.retryAfter };
-  }
-  return toResult(demo, requestedAt);
 }
 
 function toResult(result: ApiResult<Tokens>, requestedAt: number): SignInResult {

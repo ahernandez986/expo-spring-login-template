@@ -27,7 +27,11 @@ const HEALTH = 'GET /actuator/health';
 const CODE = 'c'.repeat(43);
 
 const notice = (version = '1') => json({ version, content: `# Aviso de privacidad\n\nVersión ${version}\n\n## Datos\n\n- **Correo:** el tuyo.` });
-const profile = json({ demo: true });
+const profile = json({
+  name: 'Persona Inventada',
+  email: 'persona_inventada@gmail.com',
+  privacyNotice: { version: '1', acceptedAt: '2027-01-04T18:00:00Z' },
+});
 
 const open = (initialUrl = '/') => renderRouter('src/app', { initialUrl });
 const openNotice = async () => fireEvent.press(await screen.findByRole('link', { name: 'Aviso de privacidad' }));
@@ -85,7 +89,7 @@ describe('app', () => {
     });
 
     it('goes to Inicio with a session, also from the welcome address', async () => {
-      fakeServer({ [ME]: [profile] });
+      fakeServer({ [ME]: [profile], [NOTICE]: [notice()] });
       storeSession();
       await open('/welcome');
 
@@ -119,7 +123,7 @@ describe('app', () => {
     });
 
     it('names the tabs in Spanish for VoiceOver', async () => {
-      fakeServer({ [ME]: [profile] });
+      fakeServer({ [ME]: [profile], [NOTICE]: [notice()] });
       storeSession();
       await open();
 

@@ -29,7 +29,7 @@ spring:
       ddl-auto: validate
   modulith:
     events:
-      # Flyway owns the schema (V2__event_publication.sql). Modulith would otherwise run its own
+      # Flyway owns the schema (V1__initial_schema.sql). Modulith would otherwise run its own
       # CREATE TABLE at startup, which the limited application role cannot do.
       jdbc:
         schema-initialization:
@@ -59,7 +59,6 @@ auth:
       login-exchange: { per-address: 10, global: 60, period: 10m }
       reauthentication-start: { per-address: 10, global: 60, period: 10m }
       refresh: { per-address: 30, global: 120, period: 10m }
-      demo: { per-address: 3, global: 20, period: 1h }
     sessions:
       refresh: { attempts: 10, period: 10m }
       reauthentication: { attempts: 5, period: 10m }

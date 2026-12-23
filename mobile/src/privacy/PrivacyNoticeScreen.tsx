@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing, typography } from '../theme/tokens';
-import { DemoBanner } from '../session/DemoBanner';
 import { BackButton } from '../ui/BackButton';
 import { Button } from '../ui/Button';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
@@ -28,7 +27,6 @@ export function PrivacyNoticeScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <Screen>
-      <DemoBanner />
       <BackButton onPress={onBack} />
       {notice ? (
         <Notice blocks={parseMarkdown(notice.content)} />

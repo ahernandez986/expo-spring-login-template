@@ -19,14 +19,14 @@ const LOGOUT = 'POST /api/v1/auth/logout';
 const ACCEPT = 'POST /api/v1/me/privacy-acceptance';
 const DELETE = 'DELETE /api/v1/me';
 const noContent = () => new Response(null, { status: 204 });
-const profile = json({ demo: true });
+const profile = json({ name: 'Persona Inventada' });
 const later = (ms: number) => jest.spyOn(Date, 'now').mockReturnValue(Date.now() + ms);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const stored = () => JSON.parse(keychain.items.get('session') ?? 'null') as { refreshToken: string } | null;
 
 async function signedIn(expiresIn = 900): Promise<Session> {
   const session = new Session(BASE_URL);
-  await session.start(tokens('access-1', REFRESH_1, expiresIn), Date.now(), false);
+  await session.start(tokens('access-1', REFRESH_1, expiresIn), Date.now());
   return session;
 }
 
@@ -65,7 +65,7 @@ describe('Session', () => {
   ])('rejects tokens that are not valid: %j', async (response) => {
     const session = new Session(BASE_URL);
 
-    await expect(session.start(response, Date.now(), false)).resolves.toBe(false);
+    await expect(session.start(response, Date.now())).resolves.toBe(false);
     expect(keychain.items.size).toBe(0);
   });
 
@@ -101,7 +101,7 @@ describe('Session', () => {
     await first;
     await late.send(problem(401));
 
-    expect((await second).data).toEqual({ demo: true });
+    expect((await second).data).toEqual({ name: 'Persona Inventada' });
     expect(to(REFRESH)).toHaveLength(1);
   });
 
@@ -212,7 +212,7 @@ describe('Session', () => {
     const check = session.check();
     await settle();
     await session.signOut();
-    await session.start(tokens('access-new', REFRESH_2), Date.now(), false);
+    await session.start(tokens('access-new', REFRESH_2), Date.now());
     await renewal.send(problem(401));
     await check;
 
@@ -239,7 +239,7 @@ describe('Session', () => {
     const request = getMe({ client: session.client });
     await settle();
     await session.signOut();
-    await session.start(tokens('access-other', REFRESH_2), Date.now(), false);
+    await session.start(tokens('access-other', REFRESH_2), Date.now());
     await late.send(problem(401));
 
     expect((await request).response?.status).toBe(401);
@@ -284,26 +284,26 @@ describe('Session', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('remembers the demo after a renewal and after the app closes', async () => {
+  it('remembers the session after a renewal and after the app closes', async () => {
     fakeServer({ [REFRESH]: [json(tokens('access-2', REFRESH_2))], [ME]: [noAnswer] });
     const session = new Session(BASE_URL);
-    await session.start(tokens('access-1', REFRESH_1), Date.now(), true);
+    await session.start(tokens('access-1', REFRESH_1), Date.now());
     later(900_000);
     await session.check();
     const reopened = new Session(BASE_URL);
     await reopened.restore();
 
     expect(stored()?.refreshToken).toBe(REFRESH_2);
-    expect(reopened.getState()).toMatchObject({ status: 'signedIn', demo: true, profile: null });
+    expect(reopened.getState()).toMatchObject({ status: 'signedIn', profile: null });
   });
 
   it('keeps the newest profile when an older answer arrives late', async () => {
     const late = delayed();
-    fakeServer({ [ME]: [late.answer, json({ demo: false, name: 'New' })] });
+    fakeServer({ [ME]: [late.answer, json({ name: 'New' })] });
     const session = await signedIn();
     const first = session.check();
     await session.check();
-    await late.send(json({ demo: false, name: 'Old' }));
+    await late.send(json({ name: 'Old' }));
     await first;
 
     expect(session.getState()).toMatchObject({ profile: { name: 'New' } });
@@ -316,8 +316,8 @@ describe('Session', () => {
     const check = session.check();
     await settle();
     await session.signOut();
-    await session.start(tokens('access-other', REFRESH_2), Date.now(), false);
-    await late.send(json({ demo: false, name: 'Previous' }));
+    await session.start(tokens('access-other', REFRESH_2), Date.now());
+    await late.send(json({ name: 'Previous' }));
     await check;
 
     expect(session.getState()).toMatchObject({ status: 'signedIn', profile: null });
@@ -365,7 +365,7 @@ describe('Session', () => {
     const deleted = session.deleteAccount('p'.repeat(43));
     await settle();
     await session.signOut();
-    await session.start(tokens('access-other', REFRESH_2), Date.now(), false);
+    await session.start(tokens('access-other', REFRESH_2), Date.now());
     await deletion.send(noContent);
     await deleted;
 

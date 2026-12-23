@@ -56,7 +56,6 @@ function Navigation() {
   }
   const signedIn = state.status === 'signedIn';
   const noticeOutdated = signedIn && state.noticeOutdated;
-  const demo = signedIn && state.demo;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: styles.waiting }}>
       <Stack.Protected guard={signedIn} redirectTo="welcome">
@@ -68,10 +67,8 @@ function Navigation() {
           <Stack.Screen name="notice-update" />
         </Stack.Protected>
         {/* Also for whoever does not accept the notice. */}
-        <Stack.Protected guard={!demo} redirectTo="(tabs)">
-          {/* Without the gesture: nobody should leave without knowing how the deletion ended. */}
-          <Stack.Screen name="delete-account" options={{ gestureEnabled: false }} />
-        </Stack.Protected>
+        {/* Without the gesture: nobody should leave without knowing how the deletion ended. */}
+        <Stack.Screen name="delete-account" options={{ gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
         <Stack.Screen name="welcome" />

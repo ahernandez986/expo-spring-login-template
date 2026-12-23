@@ -24,7 +24,6 @@ jest.mock('./api/baseUrl');
 
 const NOTICE = 'GET /api/v1/privacy-notice';
 const EXCHANGE = 'POST /api/v1/auth/exchange';
-const DEMO = 'POST /api/v1/auth/demo';
 const ME = 'GET /api/v1/me';
 const HEALTH = 'GET /actuator/health';
 const CODE = 'c'.repeat(43);
@@ -32,8 +31,7 @@ const CODE = 'c'.repeat(43);
 const RETURN = 'yourscheme://auth';
 
 const notice = (version = '1') => json({ version, content: `# Aviso de privacidad\n\nVersión ${version}\n\n## Datos\n\n- **Correo:** el tuyo.` });
-const profile = (version = '1') => json({ demo: false, name: 'Mariana Ejemplo', email: 'mariana@example.com', privacyNotice: { version, acceptedAt: '2027-01-04T18:00:00Z' } });
-const demoProfile = json({ demo: true, demoEndsAt: '2027-01-05T18:00:00Z' });
+const profile = (version = '1') => json({ name: 'Mariana Ejemplo', email: 'mariana@example.com', privacyNotice: { version, acceptedAt: '2027-01-04T18:00:00Z' } });
 const signedInAnswer = json(tokens('access-1', REFRESH_1));
 
 const openBrowser = jest.mocked(WebBrowser.openAuthSessionAsync);
@@ -152,17 +150,17 @@ describe('sign in', () => {
       expect(keychain.items.size).toBe(0);
     });
 
-    it('offers the demo to an account that is not authorized', async () => {
-      const { to } = fakeServer({ [NOTICE]: [notice()], [DEMO]: [signedInAnswer], [ME]: [demoProfile] });
+    it('explains that the account is not authorized', async () => {
+      const { to } = fakeServer({ [NOTICE]: [notice()] });
       googleReturns({ error: 'unauthorized_account' });
       await open();
       await press('Continuar con Google');
       expect(await screen.findByText('Esta cuenta no tiene acceso')).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+      expect(to(EXCHANGE)).toHaveLength(0);
 
-      await press('Probar demo sin cuenta');
-      expect(await screen.findByText(HOME)).toBeTruthy();
-      expect(to(DEMO)[0]?.body).toEqual({ deviceName: 'iPhone 15' });
+      await press('Volver al inicio');
+      expect(await screen.findByText(identity.name)).toBeTruthy();
     });
 
     it.each([
@@ -243,32 +241,6 @@ describe('sign in', () => {
       await press('Continuar con Google');
 
       expect(await screen.findByText('Sin conexión con el servidor')).toBeTruthy();
-    });
-  });
-
-  describe('demo', () => {
-    it.each([
-      [429, 'Demasiados intentos', '90', /espera 2 minutos/],
-      [503, 'El demo está lleno', '80000', /en 23 horas/],
-    ])('explains a %i with the time to wait', async (status, title, seconds, detail) => {
-      fakeServer({ [NOTICE]: [notice()], [DEMO]: [problem(status, { 'Retry-After': seconds })] });
-      await open();
-      await press('Probar demo sin cuenta');
-
-      expect(await screen.findByText(title)).toBeTruthy();
-      expect(screen.getByText(detail)).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
-      await press('Volver al inicio');
-      expect(await screen.findByText(identity.name)).toBeTruthy();
-    });
-
-    it('never opens the browser', async () => {
-      fakeServer({ [NOTICE]: [notice()], [DEMO]: [signedInAnswer], [ME]: [demoProfile] });
-      await open();
-      await press('Probar demo sin cuenta');
-
-      expect(await screen.findByText(HOME)).toBeTruthy();
-      expect(openBrowser).not.toHaveBeenCalled();
     });
   });
 });

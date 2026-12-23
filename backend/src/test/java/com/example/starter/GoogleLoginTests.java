@@ -146,7 +146,6 @@ class GoogleLoginTests {
 
 		Map<String, Object> user = jdbc.queryForMap("SELECT * FROM users");
 		assertThat(user).containsEntry("name", "Persona Inventada")
-			.containsEntry("is_demo", false)
 			.containsEntry("privacy_notice_version", LoginFlow.NOTICE);
 		assertThat(jdbc.queryForMap("SELECT user_id, provider, sub, email FROM user_identities")).containsExactlyInAnyOrderEntriesOf(
 				Map.of("user_id", user.get("id"), "provider", "GOOGLE", "sub", SUB, "email", EMAIL));
@@ -159,7 +158,7 @@ class GoogleLoginTests {
 		JWTClaimsSet claims = SignedJWT.parse((String) tokens.get("accessToken")).getJWTClaimsSet();
 		assertThat(claims.getSubject()).isEqualTo(user.get("id").toString()).isNotEqualTo(SUB);
 		assertThat(claims.getStringClaim("sid")).isEqualTo(session.get("id").toString());
-		assertThat(claims.getClaims()).containsEntry("demo", false).containsEntry("pv", LoginFlow.NOTICE);
+		assertThat(claims.getClaims()).containsEntry("pv", LoginFlow.NOTICE);
 
 		String refreshToken = (String) tokens.get("refreshToken");
 		assertThat(refreshToken).matches("app_rt_[A-Za-z0-9_-]{43}");
@@ -267,6 +266,7 @@ class GoogleLoginTests {
 		String code = flow.code(person(SUB, EMAIL));
 
 		assertRejected(flow.exchange("{\"code\":\"" + code + "\",\"deviceName\":\"iPhone 15\"}"));
+		assertRejected(flow.exchange(LoginFlow.body(code, flow.verifier, " x")));
 		assertRejected(flow.exchange("{\"code\":\"" + code + "\",\"codeVerifier\":\"" + flow.verifier + "\"}"));
 		assertRejected(flow.exchange(LoginFlow.body(code, flow.verifier, "x".repeat(61))));
 		assertRejected(flow.exchange(LoginFlow.body(code, flow.verifier, "half \\ud83d")));

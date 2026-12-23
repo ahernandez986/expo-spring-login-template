@@ -13,8 +13,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 /**
- * Requires a token whose user accepted the current notice, without asking the database. Only a demo
- * is exempt, never a token without a version (docs/adr/0004-emision-propia-de-tokens.md).
+ * Requires a token whose user accepted the current notice, without asking the database. A
+ * token without a version is never exempt (docs/adr/0004-emision-propia-de-tokens.md).
  */
 class PrivacyNoticeAuthorization implements AuthorizationManager<RequestAuthorizationContext> {
 
@@ -40,11 +40,7 @@ class PrivacyNoticeAuthorization implements AuthorizationManager<RequestAuthoriz
 			return NOT_AUTHENTICATED;
 		}
 		Jwt token = authenticated.getToken();
-		return isDemo(token) || notice.isCurrent(token.getClaimAsString("pv")) ? GRANTED : OUTDATED;
-	}
-
-	static boolean isDemo(Jwt token) {
-		return Boolean.TRUE.equals(token.getClaimAsBoolean("demo"));
+		return notice.isCurrent(token.getClaimAsString("pv")) ? GRANTED : OUTDATED;
 	}
 
 }

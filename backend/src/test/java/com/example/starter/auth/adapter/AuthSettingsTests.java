@@ -49,7 +49,7 @@ class AuthSettingsTests {
 		with(Map.of()).run(context -> {
 			long now = context.getBean(Clock.class).instant().getEpochSecond();
 			Map<String, Object> claims = Map.of("iss", "starter", "aud", "starter-api", "sub",
-					UUID.randomUUID().toString(), "sid", UUID.randomUUID().toString(), "demo", false, "iat", now, "nbf",
+					UUID.randomUUID().toString(), "sid", UUID.randomUUID().toString(), "iat", now, "nbf",
 					now, "exp", now + 900);
 			var key = context.getBean(SigningKeys.class).active();
 			JWSObject token = new JWSObject(new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(key.getKeyID()).build(),
@@ -76,9 +76,9 @@ class AuthSettingsTests {
 
 	@ParameterizedTest
 	@CsvSource({ "routes.login-start.per-address, 0, per-address must be", "routes.refresh.global, 29, global cannot",
-			"routes.demo.period, 86400, every period", "routes.demo.period, 10ms, every period",
-			"routes.demo.period, 59s, every period", "routes.demo.period, 25h, every period",
-			"routes.demo.period, '', every period", "sessions.refresh.attempts, 0, attempts must be",
+			"routes.refresh.period, 86400, every period", "routes.refresh.period, 10ms, every period",
+			"routes.refresh.period, 59s, every period", "routes.refresh.period, 25h, every period",
+			"routes.refresh.period, '', every period", "sessions.refresh.attempts, 0, attempts must be",
 			"sessions.requests.period, 0, every period", "sessions.reauthentication.period, -10m, every period" })
 	void aWrongLimitStopsTheStart(String setting, String value, String reason) {
 		with(Map.of("auth.limits." + setting, value)).run(context -> assertThat(context).getFailure()
@@ -89,17 +89,17 @@ class AuthSettingsTests {
 	/** Spring would read milliseconds, which leaves almost no limit. */
 	@Test
 	void aPeriodWithoutAUnitIsInMinutes() {
-		with(Map.of("auth.limits.routes.demo.period", "10", "auth.limits.sessions.refresh.period", "20"))
+		with(Map.of("auth.limits.routes.refresh.period", "10", "auth.limits.sessions.refresh.period", "20"))
 			.run(context -> {
 				AttemptLimitSettings limits = context.getBean(AttemptLimitSettings.class);
-				assertThat(limits.routes().get(PublicRoute.DEMO).period()).isEqualTo(Duration.ofMinutes(10));
+				assertThat(limits.routes().get(PublicRoute.REFRESH).period()).isEqualTo(Duration.ofMinutes(10));
 				assertThat(limits.sessions().refresh().period()).isEqualTo(Duration.ofMinutes(20));
 			});
 	}
 
 	/** Spring would otherwise ignore a name with a typing error, and the limit with it. */
 	@ParameterizedTest
-	@ValueSource(strings = { "routes.other.per-address", "routes.demo.per-adress", "sessions.other.attempts", "other" })
+	@ValueSource(strings = { "routes.other.per-address", "routes.refresh.per-adress", "sessions.other.attempts", "other" })
 	void anUnknownLimitStopsTheStart(String setting) {
 		with(Map.of("auth.limits." + setting, "1")).run(context -> assertThat(context).hasFailed());
 	}
@@ -109,7 +109,7 @@ class AuthSettingsTests {
 			"refresh-prefix:, auth.tokens.refresh-prefix", "login-start: { per, routes needs LOGIN_START",
 			"login-exchange: { per, routes needs LOGIN_EXCHANGE",
 			"reauthentication-start: { per, routes needs REAUTHENTICATION_START",
-			"refresh: { per, routes needs REFRESH", "demo: { per, routes needs DEMO",
+			"refresh: { per, routes needs REFRESH",
 			"refresh: { attempts, sessions needs refresh", "reauthentication: { attempts, sessions needs refresh",
 			"requests: { attempts, sessions needs refresh" })
 	void aMissingValueStopsTheStart(String line, String reason) throws Exception {

@@ -58,20 +58,6 @@ class JdbcExpiredData implements ExpiredData {
 			RETURNING id
 			""";
 
-	/**
-	 * Only after its sessions, which are deleted first: closing one locks it before its event
-	 * needs the user, so the opposite order could end in a deadlock. A demo never gets a new session.
-	 */
-	private static final String DELETE_DEMOS = """
-			WITH expired AS MATERIALIZED (
-			    SELECT id FROM users u WHERE is_demo AND expires_at <= :limit
-			      AND NOT EXISTS (SELECT FROM sessions s WHERE s.user_id = u.id)
-			    LIMIT :maximum FOR UPDATE SKIP LOCKED
-			)
-			DELETE FROM users WHERE id IN (SELECT id FROM expired)
-			RETURNING id
-			""";
-
 	private final JdbcClient jdbc;
 
 	JdbcExpiredData(JdbcClient jdbc) {
@@ -86,7 +72,6 @@ class JdbcExpiredData implements ExpiredData {
 			case REAUTHENTICATION_REQUESTS -> delete(DELETE_REQUESTS, limit, maximum);
 			case REAUTHENTICATION_PERMISSIONS -> delete(DELETE_PERMISSIONS, limit, maximum);
 			case SESSIONS -> delete(DELETE_SESSIONS, limit, maximum);
-			case DEMO_USERS -> delete(DELETE_DEMOS, limit, maximum);
 			case UNFINISHED_USERS -> deleteUnfinishedUsers(limit, maximum);
 		};
 	}
@@ -110,7 +95,7 @@ class JdbcExpiredData implements ExpiredData {
 		List<UUID> locked = jdbc.sql("""
 				SELECT u.id FROM users u
 				JOIN user_identities i ON i.user_id = u.id
-				WHERE NOT u.is_demo AND u.privacy_notice_version IS NULL AND u.created_at <= :limit
+				WHERE u.privacy_notice_version IS NULL AND u.created_at <= :limit
 				  AND NOT EXISTS (SELECT FROM login_codes c WHERE c.user_id = u.id)
 				  AND NOT EXISTS (SELECT FROM sessions s WHERE s.user_id = u.id)
 				LIMIT :maximum

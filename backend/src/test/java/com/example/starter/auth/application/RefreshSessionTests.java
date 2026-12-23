@@ -73,7 +73,7 @@ class RefreshSessionTests {
 
 	private void found(boolean rotated, String email) {
 		when(sessions.lockByRefreshToken(any())).thenReturn(Optional
-			.of(new StoredRefreshToken(user, session, false, rotated, NOW.plusSeconds(1), email, "invented-1", null)));
+			.of(new StoredRefreshToken(user, session, false, rotated, NOW.plusSeconds(1), email, "invented-1")));
 	}
 
 }

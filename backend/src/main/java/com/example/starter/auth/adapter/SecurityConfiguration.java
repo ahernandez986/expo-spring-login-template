@@ -40,12 +40,11 @@ class SecurityConfiguration {
 			"/.well-known/jwks.json", PrivacyNoticeController.PATH, GoogleLogin.START_PATH,
 			ReauthenticationController.START_PATH };
 
-	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
-			DemoController.PATH };
+	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH };
 
 	/** Small bodies too on the routes that need a token. */
 	private static final String[] LIMITED_BODY_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
-			DemoController.PATH, UserAccountController.ACCEPTANCE_PATH, ReauthenticationController.PATH,
+			UserAccountController.ACCEPTANCE_PATH, ReauthenticationController.PATH,
 			ReauthenticationController.EXCHANGE_PATH };
 
 	/**

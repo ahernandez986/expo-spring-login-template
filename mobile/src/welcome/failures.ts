@@ -38,7 +38,7 @@ export function describeFailure(failure: Exclude<SignInFailure, { reason: 'cance
         icon: UserRoundX,
         title: 'Esta cuenta no tiene acceso',
         detail:
-          'Por ahora solo entran las cuentas que autorizó el responsable de la app. No guardamos tus datos. Puedes probar el demo sin cuenta.',
+          'Por ahora solo entran las cuentas que autorizó el responsable de la app. No guardamos tus datos.',
         retry: false,
       };
     case 'expired':
@@ -60,13 +60,6 @@ export function describeFailure(failure: Exclude<SignInFailure, { reason: 'cance
         icon: Clock,
         title: 'Demasiados intentos',
         detail: `Por seguridad, espera ${waitingTime(failure.wait)} antes de intentarlo de nuevo.`,
-        retry: false,
-      };
-    case 'demoFull':
-      return {
-        icon: Clock,
-        title: 'El demo está lleno',
-        detail: `Todos los lugares están ocupados. Intenta de nuevo en ${waitingTime(failure.wait)}.`,
         retry: false,
       };
   }

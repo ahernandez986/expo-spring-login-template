@@ -17,7 +17,6 @@ export type SessionState =
   | { status: 'signedOut'; reason: SignedOutReason }
   | {
       status: 'signedIn';
-      demo: boolean;
       /** Only in memory. Null until the server answers. */
       profile: Me | null;
       /** The last attempt to read the profile got no valid answer. */
@@ -45,6 +44,8 @@ export const SESSION_TIMEOUT_MS = 150_000;
 const NOTICE_OUTDATED = '/problems/privacy-notice-outdated';
 
 const REFRESH_TOKEN = /^app_rt_[A-Za-z0-9_-]{43}$/;
+
+const SIGNED_IN: SignedIn = { status: 'signedIn', profile: null, profileFailed: false, noticeOutdated: false };
 
 type SignedIn = Extract<SessionState, { status: 'signedIn' }>;
 
@@ -91,13 +92,13 @@ export class Session {
     }
     if (this.state.status === 'loading') {
       this.tokens = tokens;
-      this.setState(tokens ? signedIn(tokens) : { status: 'signedOut', reason: null });
+      this.setState(tokens ? SIGNED_IN : { status: 'signedOut', reason: null });
     }
   }
 
   /** Returns false if the response does not hold valid tokens. */
-  async start(response: Tokens, requestedAt: number, demo: boolean): Promise<boolean> {
-    const tokens = this.toSessionTokens(response, requestedAt, demo);
+  async start(response: Tokens, requestedAt: number): Promise<boolean> {
+    const tokens = this.toSessionTokens(response, requestedAt);
     if (!tokens) {
       return false;
     }
@@ -105,7 +106,7 @@ export class Session {
     this.tokens = tokens;
     await tokenStore.save(tokens);
     this.deletionUnconfirmed = false;
-    this.setState(signedIn(tokens));
+    this.setState(SIGNED_IN);
     return true;
   }
 
@@ -124,9 +125,7 @@ export class Session {
         // The account still exists.
         this.deletionUnconfirmed = false;
       }
-      this.update(
-        result.kind === 'ok' ? { profile: result.data, demo: result.data.demo } : { profileFailed: true },
-      );
+      this.update(result.kind === 'ok' ? { profile: result.data } : { profileFailed: true });
     }
   }
 
@@ -300,15 +299,15 @@ export class Session {
       }),
     );
     return {
-      tokens: result.kind === 'ok' ? this.toSessionTokens(result.data, requestedAt, used.demo) : null,
+      tokens: result.kind === 'ok' ? this.toSessionTokens(result.data, requestedAt) : null,
       rejected: result.kind === 'error' && result.status === 401,
     };
   }
 
-  private toSessionTokens(tokens: Tokens, requestedAt: number, demo: boolean): SessionTokens | null {
+  private toSessionTokens(tokens: Tokens, requestedAt: number): SessionTokens | null {
     const { accessToken, refreshToken, expiresIn } = tokens;
     return accessToken && REFRESH_TOKEN.test(refreshToken ?? '') && expiresIn > 0
-      ? { accessToken, refreshToken, expiresAt: requestedAt + expiresIn * 1000, server: this.baseUrl, demo }
+      ? { accessToken, refreshToken, expiresAt: requestedAt + expiresIn * 1000, server: this.baseUrl }
       : null;
   }
 
@@ -334,10 +333,6 @@ export class Session {
     this.state = state;
     this.listeners.forEach((listener) => listener());
   }
-}
-
-function signedIn({ demo }: SessionTokens): SignedIn {
-  return { status: 'signedIn', demo, profile: null, profileFailed: false, noticeOutdated: false };
 }
 
 function failureOf(result: ApiResult<unknown>): 'offline' | 'unavailable' {

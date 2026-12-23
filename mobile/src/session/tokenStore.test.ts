@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import * as keychain from '../../__mocks__/expo-secure-store';
 import { tokenStore } from './tokenStore';
 
-const TOKENS = { accessToken: 'access', refreshToken: 'refresh', expiresAt: 1000, server: 'https://api.example.com', demo: true };
+const TOKENS = { accessToken: 'access', refreshToken: 'refresh', expiresAt: 1000, server: 'https://api.example.com' };
 const LOCKED = new Error('locked');
 
 describe('tokenStore', () => {
@@ -31,13 +31,6 @@ describe('tokenStore', () => {
       await expect(tokenStore.load()).resolves.toBeNull();
     },
   );
-
-  it('reads a session saved before the demo mark existed', async () => {
-    const { demo: _, ...old } = TOKENS;
-    keychain.items.set('session', JSON.stringify(old));
-
-    await expect(tokenStore.load()).resolves.toEqual({ ...old, demo: false });
-  });
 
   it('has no session if the Keychain cannot be read', async () => {
     keychain.getItemAsync.mockRejectedValueOnce(LOCKED);

@@ -33,15 +33,14 @@ class JdbcUserStore implements UserStore {
 	@Override
 	public Optional<UserProfile> findProfile(UUID userId) {
 		return jdbc.sql("""
-				SELECT u.name, i.email, u.is_demo, u.expires_at, u.privacy_notice_version, u.privacy_notice_accepted_at
+				SELECT u.name, i.email, u.privacy_notice_version, u.privacy_notice_accepted_at
 				FROM users u
-				LEFT JOIN user_identities i ON i.user_id = u.id AND i.provider = 'GOOGLE'
+				JOIN user_identities i ON i.user_id = u.id AND i.provider = 'GOOGLE'
 				WHERE u.id = :id
 				""")
 			.param("id", userId)
 			.query((row, index) -> new UserProfile(row.getString("name"), row.getString("email"),
-					row.getBoolean("is_demo"), instant(row, "expires_at"), row.getString("privacy_notice_version"),
-					instant(row, "privacy_notice_accepted_at")))
+					row.getString("privacy_notice_version"), instant(row, "privacy_notice_accepted_at")))
 			.optional();
 	}
 
@@ -105,7 +104,7 @@ class JdbcUserStore implements UserStore {
 	private UUID create(GoogleAccount account, Instant now) {
 		UUID userId = UUID.randomUUID();
 		String name = account.name() == null || account.name().isBlank() ? UNKNOWN_NAME : account.name();
-		jdbc.sql("INSERT INTO users (id, name, is_demo, created_at) VALUES (:id, :name, FALSE, :now)")
+		jdbc.sql("INSERT INTO users (id, name, created_at) VALUES (:id, :name, :now)")
 			.param("id", userId)
 			.param("name", name)
 			.param("now", now.atOffset(ZoneOffset.UTC))

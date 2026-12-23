@@ -274,45 +274,18 @@ class PurgeTests {
 		insertCode(withCode, now.plusMillis(1));
 		UUID withSession = insertUser(old);
 		insertSession(withSession, now.plusMillis(1), null);
-		UUID demo = UUID.randomUUID();
-		jdbc.update("INSERT INTO users (id, is_demo, expires_at, created_at) VALUES (?, TRUE, ?, ?)", demo,
-				utc(now.plusSeconds(60)), utc(old));
-		// A demo has no identity. With one, only the condition about demos protects it.
-		insertIdentity(demo);
 
 		purge.purgeAll();
 
 		assertThat(jdbc.queryForList("SELECT id FROM users", UUID.class))
-			.containsExactlyInAnyOrder(recent, accepted, withCode, withSession, demo)
+			.containsExactlyInAnyOrder(recent, accepted, withCode, withSession)
 			.doesNotContain(unfinished, withOldRows);
 		assertThat(count("security_events")).isZero();
 	}
 
-	/** With the real demo, whose session ends at the same time. */
+	/** The user left nothing in other modules. */
 	@Test
-	void anEndedDemoGoesWithEverythingAndTheOtherModulesLearnIt() throws Exception {
-		Phone ended = Phone.of(app().startDemo("iPhone 15"));
-		Phone.of(refresh(ended));
-		clock.stopAt(now.plusSeconds(1));
-		Phone active = Phone.of(app().startDemo("iPad"));
-		Phone person = app().signIn(PERSON, "iPhone 12");
-		clock.stopAt(now.plus(Duration.ofHours(24)));
-
-		purge.purgeAll();
-
-		assertThat(jdbc.queryForList("SELECT id FROM users", UUID.class)).containsExactlyInAnyOrder(active.user(),
-				person.user());
-		assertThat(jdbc.queryForList("SELECT id FROM sessions", UUID.class))
-			.containsExactlyInAnyOrder(active.session(), person.session());
-		assertThat(jdbc.queryForList("SELECT device_name FROM security_events WHERE type = 'SIGNED_IN'", String.class))
-			.containsExactlyInAnyOrder("iPad", "iPhone 12");
-		assertThat(count("security_events")).as("nobody deleted an account").isEqualTo(2);
-		assertThat(Deletions.USERS).containsExactly(ended.user());
-	}
-
-	/** Like a user who never finished the login, who left nothing in other modules. */
-	@Test
-	void onlyADemoPublishesItsDeletion() {
+	void aUserWhoNeverFinishedPublishesNothing() {
 		insertUser(now.minus(Duration.ofDays(2)));
 
 		purge.purgeAll();
@@ -321,31 +294,17 @@ class PurgeTests {
 		assertThat(Deletions.USERS).isEmpty();
 	}
 
-	@Test
-	void aDeletionThatIsRolledBackPublishesNothing() {
-		insertDemo(now);
-
-		transaction.executeWithoutResult(status -> {
-			purge.purge(ExpiredRows.DEMO_USERS);
-			assertThat(count("users")).isZero();
-			status.setRollbackOnly();
-		});
-
-		assertThat(count("users")).isEqualTo(1);
-		assertThat(Deletions.USERS).isEmpty();
-	}
-
 	/** Closing a session locks it, and then its event needs the user. The opposite order is a deadlock. */
 	@Test
-	void aSessionThatIsClosingKeepsItsDemo() {
-		UUID demo = insertDemo(now);
-		UUID session = insertSession(demo, now, null);
+	void aSessionThatIsClosingKeepsItsUser() {
+		UUID user = insertUser(now.minus(Duration.ofDays(2)));
+		UUID session = insertSession(user, now, null);
 
 		transaction.executeWithoutResult(status -> {
 			jdbc.update("UPDATE sessions SET revoked_at = ?, revocation_reason = 'REFRESH_REUSE' WHERE id = ?", utc(now),
 					session);
 			inAnotherThread(purge::purgeAll);
-			insertEvent(demo, "iPhone 15", now);
+			insertEvent(user, "iPhone 15", now);
 		});
 		assertThat(count("users")).isEqualTo(1);
 
@@ -602,24 +561,16 @@ class PurgeTests {
 				yield "reauthentication_permissions";
 			}
 			case SESSIONS -> "sessions WHERE id = '" + insertSession(user, date, null) + "'";
-			case DEMO_USERS -> "users WHERE id = '" + insertDemo(date) + "'";
 			case UNFINISHED_USERS -> "users WHERE id = '" + insertUser(date) + "'";
 		};
 	}
 
 	private UUID insertUser(Instant createdAt) {
 		UUID user = UUID.randomUUID();
-		jdbc.update("INSERT INTO users (id, name, is_demo, created_at) VALUES (?, 'Persona Inventada', FALSE, ?)", user,
+		jdbc.update("INSERT INTO users (id, name, created_at) VALUES (?, 'Persona Inventada', ?)", user,
 				utc(createdAt));
 		insertIdentity(user);
 		return user;
-	}
-
-	private UUID insertDemo(Instant endsAt) {
-		UUID demo = UUID.randomUUID();
-		jdbc.update("INSERT INTO users (id, is_demo, expires_at, created_at) VALUES (?, TRUE, ?, ?)", demo, utc(endsAt),
-				utc(endsAt.minus(Duration.ofDays(1))));
-		return demo;
 	}
 
 	private void insertIdentity(UUID user) {
