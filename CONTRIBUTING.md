@@ -82,7 +82,7 @@ GitHub does not copy these settings to a repository created from a template. Cre
 - requires these checks: `API client`, `Backend tests`, `Compose smoke test`, `Mobile app`, `Secret scan` and `Conventional commits`;
 - in a public repository, also requires `Analyze (actions)`, `Analyze (java-kotlin)` and `Analyze (javascript-typescript)`. In a private one they never run, so requiring them would block every pull request.
 
-Private repositories may need a paid plan for rulesets.
+With the free plan, a private repository has no rulesets, secret scanning or private vulnerability reporting. Nothing then blocks a merge with failed checks, so look at them before each one.
 
 ## Deployment
 
