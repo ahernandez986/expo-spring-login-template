@@ -1,0 +1,41 @@
+name: Template
+
+# Renames a copy and runs every check of an app in it. scripts/rename-app.mjs deletes this file.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  rename:
+    name: Renamed app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node --test scripts/rename-app.test.mjs
+      - run: >-
+          node scripts/rename-app.mjs --name "Mis Recetas" --package mx.inventada.recetas
+          --slug mis-recetas --prefix rec --owner persona-inventada
+      - run: ./mvnw -B verify
+        working-directory: backend
+      - run: npm ci --ignore-scripts --no-fund --no-audit && npm run typecheck && npm run lint && npm test
+        working-directory: mobile
+      - run: scripts/check-api-client.sh
