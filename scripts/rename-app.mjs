@@ -23,6 +23,10 @@ const JAVA_WORDS = new Set(
   protected public return short static strictfp super switch synchronized this throw throws transient true try void
   volatile while`.split(/\s+/),
 );
+/** YAML reads these as a boolean or as nothing. */
+const YAML_WORDS = ['yes', 'no', 'on', 'off', 'true', 'false', 'null'];
+/** PostgreSQL already has a role or a database with these names. */
+const DATABASE_WORDS = ['postgres', 'template0', 'template1', 'public', 'none'];
 /** Packages of the tests that must stay outside the one of the app. */
 const TEST_PACKAGES = ['archfixtures', 'apiprobe', 'outboxprobe'];
 const PRIVACY_NOTICES = ['docs/aviso-de-privacidad.md', 'backend/src/main/resources/privacy-notice.md'];
@@ -42,6 +46,11 @@ const files = new Map(
     .filter((path) => path && path !== GUIDE && !OWN_FILES.includes(path) && existsSync(path))
     .map((path) => [path, readFileSync(path, 'utf8')]),
 );
+
+// `identity.test.ts` would fail, because the name must be written only once.
+const texts = new RegExp(`[>'"\`] ?${name.replaceAll('.', '\\.')} ?[<'"\`{·]`);
+const repeated = [...files].filter(([path, text]) => /^mobile\/src\/(?!.*\.test\.)/.test(path) && texts.test(text.replace(/\s+/g, ' ')));
+if (repeated.length > 0) fail(`The app already uses "${name}" as a text: choose another --name.\n${repeated.map(([path]) => path).join('\n')}`);
 
 const noticeHash = hashOfNotice();
 everywhere('com.example.starter', javaPackage);
@@ -77,6 +86,9 @@ for (const test of ['AccessTokenTests', 'AuthSettingsTests']) {
 // Nobody has accepted this notice yet, so its first version can still change.
 inFile(javaFile('PrivacyNoticeTextTests'), noticeHash, hashOfNotice());
 files.set('README.md', readme());
+inFile('SECURITY.md', /^This template signs[^]*?\n\n## Report/gm, `${name} signs people in and keeps their sessions, so security reports are welcome.\n\n## Report`);
+inFile('SECURITY.md', / An app already made from the template .*/g, '');
+inFile('SECURITY.md', 'apps made from the template, which have their own maintainers; ', '');
 
 const forgotten = [...files].flatMap(([path, text]) =>
   text
@@ -117,11 +129,17 @@ function options() {
     /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*){2,}$/,
     (value) =>
       !value.startsWith('com.example.') &&
+      // Its main class would be SpringApplication, which already exists.
+      !value.endsWith('.spring') &&
       !value.split('.').some((part) => JAVA_WORDS.has(part) || TEST_PACKAGES.includes(part)),
   );
-  // PostgreSQL reserves the roles that begin with pg_, and "postgres" is its own.
-  check('slug', /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, (value) => value.length >= 3 && value.length <= 30 && !/^(pg-|postgres$|starter)/.test(value));
-  check('prefix', /^[a-z][a-z0-9]{1,9}$/);
+  // PostgreSQL reserves every role that begins with pg_.
+  check(
+    'slug',
+    /^(?!pg-|starter)[a-z][a-z0-9]*(-[a-z0-9]+)*$/,
+    (value) => value.length >= 3 && value.length <= 30 && ![...YAML_WORDS, ...DATABASE_WORDS].includes(value),
+  );
+  check('prefix', /^[a-z][a-z0-9]{1,9}$/, (value) => !YAML_WORDS.includes(value));
   check('owner', /^[A-Za-z0-9-]+(\/[A-Za-z0-9._-]+)?$/);
   if (problems.length > 0) fail(`${problems.join('\n')}\n${USAGE}`);
   return values;

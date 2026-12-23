@@ -39,3 +39,4 @@ jobs:
       - run: npm ci --ignore-scripts --no-fund --no-audit && npm run typecheck && npm run lint && npm test
         working-directory: mobile
       - run: scripts/check-api-client.sh
+      - run: scripts/smoke-test.sh
