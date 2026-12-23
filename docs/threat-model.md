@@ -74,11 +74,11 @@ flowchart LR
 | | Amenaza | Control | Estado |
 |---|---|---|---|
 | T | Una dependencia, acción o imagen comprometida | Acciones por SHA, imágenes por digest, lockfiles, espera de 7 días en Dependabot, y CodeQL solo en repositorios públicos ([RP-04](#rp-04-dependencias-acciones-o-imágenes-comprometidas)) | Implementado |
-| R | No se sabe quién cambió `main` | Solo por PR con checks obligatorios, con su historial en GitHub. Un ruleset no se copia al crear una app desde la plantilla: hay que configurarlo ([CONTRIBUTING.md](../CONTRIBUTING.md)). Los commits no están firmados, así que no prueban su autoría | Se configura en cada repositorio |
-| I | Se publica un secreto o un dato real | gitleaks antes de cada push y en CI; escaneo y bloqueo de secretos de GitHub, que también se activa en cada repositorio; solo datos inventados | gitleaks: implementado. GitHub: se configura |
+| R | No se sabe quién cambió `main` | Solo por PR con checks obligatorios, con su historial en GitHub. Un ruleset no se copia al crear una app desde la plantilla: hay que configurarlo ([CONTRIBUTING.md](../CONTRIBUTING.md)). Los commits no están firmados, así que no prueban su autoría. En un repositorio privado con el plan gratuito no está disponible | Se configura en cada repositorio |
+| I | Se publica un secreto o un dato real | gitleaks antes de cada push y en CI; escaneo y bloqueo de secretos de GitHub, que también se activa en cada repositorio, pero no en uno privado con el plan gratuito; solo datos inventados | gitleaks: implementado. GitHub: se configura |
 | I | Se roba el token de SonarQube Cloud, si la app lo usa | Job separado y limpio ([RP-03](#rp-03-robo-de-sonar_token-en-ci)) | Implementado |
 | I | El backend se abre a la red local con `BACKEND_BIND`, por HTTP sin TLS | Cerrado por defecto y solo el puerto del backend; sin un token solo responden la consulta de salud, las llaves públicas, el aviso de privacidad con su correo de contacto, las tres rutas del login (inicio, regreso y canje), el inicio de la reautenticación y la renovación. Con el login apagado, las rutas del login no consultan la base; la renovación sí. El login se prueba con el backend desplegado o un túnel HTTPS, nunca por la red local | Implementado, salvo la última regla |
-| E | Un cambio llega a producción sin revisión | `main` exige PR y sus checks, y el servidor despliega solo después de CI | Se configura en cada repositorio y servicio |
+| E | Un cambio llega a producción sin revisión | `main` exige PR y sus checks, y el servidor despliega solo después de CI. En un repositorio privado con el plan gratuito no está disponible el ruleset: queda el riesgo de un push directo a `main`, que se despliega sin revisión si CI pasa | Se configura en cada repositorio y servicio |
 
 ## Riesgos aceptados
 

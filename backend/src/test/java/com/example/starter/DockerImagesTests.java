@@ -33,7 +33,7 @@ class DockerImagesTests {
 			.contains("AUTH_TEMPORARY_KEY_ALLOWED=true");
 	}
 
-	/** Compose replaces a missing variable with its default without a warning, so the example must list them all. */
+	/** Compose replaces a missing variable with its default without a warning, so the example lists those of the login. */
 	@Test
 	void exampleOfTheEnvironmentHasEveryVariableOfTheLogin() throws IOException {
 		Path root = DOCKERFILE.resolveSibling("..");
